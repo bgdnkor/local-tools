@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Polymarket &amp; Hyperliquid 2026 Tax &amp; PnL Exporter | QuantEdge Labs</title>
+<style>
+  :root { --bg: #0b0f17; --card: #131a26; --border: #243044; --text: #e6edf3; --muted: #8b9bb4; --accent: #10b981; --accent2: #3b82f6; --danger: #ef4444; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .wrap { max-width: 1020px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 24px; }
+  h1 { font-size: 1.45rem; margin: 0; }
+  .badge { background: rgba(16,185,129,0.15); color: var(--accent); border: 1px solid rgba(16,185,129,0.35); padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 20px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  input[type="text"] { flex: 1 1 320px; background: #090d14; border: 1px solid var(--border); color: var(--text); padding: 11px 14px; border-radius: 8px; font-family: monospace; font-size: 0.92rem; }
+  button, .btn { background: var(--accent); color: #04130d; border: none; padding: 11px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; text-decoration: none; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 6px; }
+  button.secondary, .btn.secondary { background: #1e293b; color: var(--text); border: 1px solid var(--border); }
+  button.pro, .btn.pro { background: var(--accent2); color: #fff; }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 16px; }
+  .stat { background: #090d14; border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .stat .label { font-size: 0.78rem; color: var(--muted); }
+  .stat .val { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.84rem; margin-top: 12px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  .pos { color: var(--accent); }
+  .neg { color: var(--danger); }
+  .scroll-x { overflow-x: auto; }
+  .cta-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(59,130,246,0.12)); border: 1px solid rgba(59,130,246,0.35); border-radius: 12px; padding: 18px; }
+  .muted { color: var(--muted); font-size: 0.86rem; }
+  a { color: #60a5fa; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Polymarket &amp; Hyperliquid 2026 Tax &amp; PnL Exporter</h1>
+      <div class="muted">100% browser-side. Zero API keys, zero login, zero KYC. IRS Form 8949 &amp; Koinly CSV.</div>
+    </div>
+    <span class="badge">2026 Tax Year Ready</span>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <input type="text" id="addrInput" placeholder="Enter 0x EVM wallet address (Hyperliquid + Polymarket)">
+      <button id="fetchBtn" onclick="runFetch()">Fetch 2026 Trades</button>
+      <button class="secondary" onclick="loadDemo()">Load Demo Address</button>
+    </div>
+    <div id="statusMsg" class="muted" style="margin-top:10px;">Paste any 0x address to calculate realized PnL, fees, and taxable events for 2026.</div>
+
+    <div class="grid" id="statsGrid" style="display:none;">
+      <div class="stat"><div class="label">2026 Events</div><div class="val" id="sEvents">0</div></div>
+      <div class="stat"><div class="label">Total Volume (USD)</div><div class="val" id="sVol">$0.00</div></div>
+      <div class="stat"><div class="label">HL Realized PnL</div><div class="val" id="sPnl">$0.00</div></div>
+      <div class="stat"><div class="label">Total Fees Paid</div><div class="val" id="sFees">$0.00</div></div>
+    </div>
+  </div>
+
+  <div class="card" id="previewCard" style="display:none;">
+    <div class="row" style="justify-content: space-between;">
+      <strong>Free Preview (First 15 of <span id="totalCount">0</span> events)</strong>
+      <button class="secondary" onclick="downloadSampleCsv()">Download Free Sample CSV (15 rows)</button>
+    </div>
+    <div class="scroll-x">
+      <table>
+        <thead>
+          <tr><th>Date (UTC)</th><th>Venue</th><th>Asset / Market</th><th>Side</th><th>Size</th><th>Notional</th><th>Realized PnL</th><th>Fee</th></tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="cta-bar">
+    <div>
+      <strong style="font-size:1.05rem;">Need Unlimited Full-Year 2026 Form 8949 + Koinly CSV + Python CLI?</strong>
+      <div class="muted">Export all unlimited fills &amp; Polymarket trades locally with our zero-dep Python 3.12 CLI + offline HTML bundle. Instant crypto delivery (0% fee Polygon USDC/USDT or Telegram USDT/TON).</div>
+    </div>
+    <div class="row">
+      <a id="checkoutLink" class="btn" href="https://stabledeliver.com/c/5b1dca40-ed80-4ac9-8963-86084d7994c3" target="_blank" rel="noopener">Unlock Pro Bundle ($4 USDC)</a>
+      <a class="btn pro" href="https://t.me/Mageckindel_bot?start=tax" target="_blank" rel="noopener">Use in @Mageckindel_bot</a>
+    </div>
+  </div>
+
+  <p class="muted" style="margin-top:24px; text-align:center;">
+    <a href="index.html">&larr; Back to QuantEdge Local-First Tools Hub</a>
+  </p>
+</div>
+
+<script>
+let LAST_EVENTS = [];
+const ETH_RE = /^0x[a-fA-F0-9]{40}$/;
+
+function loadDemo() {
+  document.getElementById("addrInput").value = "0x0000000000000000000000000000000000000000";
+  runFetch();
+}
+
+async function runFetch() {
+  const addr = document.getElementById("addrInput").value.trim();
+  const status = document.getElementById("statusMsg");
+  if (!ETH_RE.test(addr)) {
+    status.textContent = "Please enter a valid 42-character 0x EVM address.";
+    return;
+  }
+  const btn = document.getElementById("fetchBtn");
+  btn.disabled = true;
+  status.textContent = "Fetching live 2026 trades from Hyperliquid & Polymarket...";
+  try {
+    const [hlRes, polyRes] = await Promise.all([
+      fetch("https://api.hyperliquid.xyz/info", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "userFills", user: addr })
+      }).then(r => r.ok ? r.json() : []).catch(() => []),
+      fetch(`https://data-api.polymarket.com/v2/trades?user=${encodeURIComponent(addr)}&limit=500`)
+        .then(r => r.ok ? r.json() : { data: [] }).then(d => d.data || []).catch(() => [])
+    ]);
+
+    const events = [];
+    for (const f of (Array.isArray(hlRes) ? hlRes : [])) {
+      const d = new Date(Number(f.time || 0));
+      if (d.getUTCFullYear() !== 2026) continue;
+      const px = Number(f.px || 0), sz = Number(f.sz || 0);
+      events.push({
+        date: d.toISOString().replace("T", " ").slice(0, 19) + " UTC",
+        venue: "Hyperliquid",
+        asset: `${f.coin || "?"} (${f.dir || f.side || ""})`,
+        side: String(f.side || "").toUpperCase() === "B" ? "BUY" : "SELL",
+        size: sz,
+        notional: px * sz,
+        pnl: Number(f.closedPnl || 0),
+        fee: Number(f.fee || 0),
+        tx: f.hash || ""
+      });
+    }
+    for (const t of (Array.isArray(polyRes) ? polyRes : [])) {
+      const d = new Date(Number(t.timestamp || 0) * 1000);
+      if (d.getUTCFullYear() !== 2026) continue;
+      const px = Number(t.price || 0), sz = Number(t.size || 0);
+      events.push({
+        date: d.toISOString().replace("T", " ").slice(0, 19) + " UTC",
+        venue: "Polymarket",
+        asset: `${(t.title || t.slug || "Polymarket").slice(0, 48)} [${t.outcome || ""}]`,
+        side: String(t.side || "BUY").toUpperCase(),
+        size: sz,
+        notional: px * sz,
+        pnl: 0,
+        fee: 0,
+        tx: t.transactionHash || ""
+      });
+    }
+    events.sort((a, b) => a.date.localeCompare(b.date));
+    LAST_EVENTS = events;
+
+    const vol = events.reduce((s, e) => s + e.notional, 0);
+    const pnl = events.reduce((s, e) => s + e.pnl, 0);
+    const fees = events.reduce((s, e) => s + e.fee, 0);
+
+    document.getElementById("statsGrid").style.display = "grid";
+    document.getElementById("sEvents").textContent = events.length.toLocaleString();
+    document.getElementById("sVol").textContent = "$" + vol.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    const pnlEl = document.getElementById("sPnl");
+    pnlEl.textContent = (pnl >= 0 ? "+$" : "-$") + Math.abs(pnl).toFixed(2);
+    pnlEl.className = "val " + (pnl >= 0 ? "pos" : "neg");
+    document.getElementById("sFees").textContent = "$" + fees.toFixed(2);
+
+    document.getElementById("previewCard").style.display = "block";
+    document.getElementById("totalCount").textContent = events.length;
+    const tb = document.getElementById("tbody");
+    tb.innerHTML = "";
+    for (const e of events.slice(0, 15)) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${e.date}</td><td>${e.venue}</td><td>${e.asset}</td><td>${e.side}</td><td>${e.size.toFixed(3)}</td><td>$${e.notional.toFixed(2)}</td><td class="${e.pnl >= 0 ? "pos" : "neg"}">${e.pnl.toFixed(2)}</td><td>$${e.fee.toFixed(2)}</td>`;
+      tb.appendChild(tr);
+    }
+    status.textContent = events.length ? `Loaded ${events.length} 2026 events for ${addr.slice(0, 8)}...` : "No 2026 trades found for this address on Hyperliquid or Polymarket.";
+  } catch (err) {
+    status.textContent = "Error fetching APIs: " + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function downloadSampleCsv() {
+  const rows = [["DateUTC", "Venue", "Asset", "Side", "Size", "NotionalUSD", "RealizedPnL", "FeeUSD", "TxHash"]];
+  for (const e of LAST_EVENTS.slice(0, 15)) {
+    rows.push([e.date, e.venue, `"${e.asset.replace(/"/g, '""')}"`, e.side, e.size, e.notional.toFixed(4), e.pnl.toFixed(4), e.fee.toFixed(4), e.tx]);
+  }
+  const blob = new Blob([rows.map(r => r.join(",")).join("\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "quantedge_2026_sample.csv";
+  a.click();
+}
+</script>
+</body>
+</html>
