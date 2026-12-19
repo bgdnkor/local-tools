@@ -16,6 +16,7 @@
 - [Offline Secret & Crypto Key Scanner Pro ($3)](https://stabledeliver.com/c/9d0616f1-d0e0-490f-9f1a-3226cda8ea78) — Recursive repo scanner + Git pre-commit hook.
 - [Offline Freelancer Invoice Studio Pro ($3)](https://stabledeliver.com/c/e5609208-f72f-47c6-bf2c-18ce059af1fa) — Multi-line invoices, VAT/tax & expense ledger CLI.
 - [n8n Crypto, Trading & AI Alerts Pack ($4)](https://stabledeliver.com/c/5dcec9ab-9688-4334-8cbb-845400850c36) — 5 validated standard-node n8n workflows.
+- [Polymarket & Hyperliquid 2026 Tax CSV Exporter ($4)](https://stabledeliver.com/c/5b1dca40-ed80-4ac9-8963-86084d7994c3) — Live 2026 Hyperliquid fills & Polymarket trades -> IRS Form 8949 + Koinly CSV.
 
 ## License
 MIT (Lite Web Hub). Pro ZIP bundles include a commercial single-user license.
