@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QuantEdge Local-First Tools — 100% Offline Privacy Utilities</title>
+  <meta name="description" content="100% offline, zero-telemetry browser utilities for developers & freelancers: 2026 Bank CSV Tax Categorizer, ATS Resume Keyword Matcher, Secret & Crypto Key Leak Scanner, and Freelancer Invoice Studio." />
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: #121821;
+      --panel-2: #18212e;
+      --border: #243042;
+      --text: #e6edf3;
+      --muted: #8b9bb0;
+      --accent: #10b981;
+      --accent-2: #3b82f6;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border);
+    }
+    .brand h1 { margin: 0; font-size: 1.45rem; letter-spacing: -0.02em; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      background: var(--panel-2); border: 1px solid var(--border);
+      padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; color: var(--muted);
+    }
+    .badge.ok { color: #34d399; border-color: rgba(16,185,129,0.35); }
+    .tabs {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px; margin: 20px 0;
+    }
+    .tab-btn {
+      background: var(--panel); border: 1px solid var(--border); color: var(--text);
+      padding: 12px 14px; border-radius: var(--radius); cursor: pointer; text-align: left;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .tab-btn:hover { border-color: var(--accent-2); }
+    .tab-btn.active {
+      background: linear-gradient(180deg, rgba(16,185,129,0.14), rgba(16,185,129,0.04));
+      border-color: var(--accent);
+    }
+    .tab-title { font-weight: 600; font-size: 0.95rem; display: block; }
+    .tab-sub { color: var(--muted); font-size: 0.78rem; display: block; margin-top: 2px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px; margin-bottom: 18px;
+    }
+    .tool-panel { display: none; }
+    .tool-panel.active { display: block; }
+    .panel-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 14px;
+    }
+    .panel-head h2 { margin: 0; font-size: 1.18rem; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    button.btn, a.btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px; border-radius: 8px; font-size: 0.86rem; font-weight: 600;
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      cursor: pointer; text-decoration: none;
+    }
+    button.btn.primary, a.btn.primary {
+      background: var(--accent); color: #062118; border-color: var(--accent);
+    }
+    button.btn.secondary, a.btn.secondary {
+      background: rgba(59,130,246,0.16); color: #93c5fd; border-color: rgba(59,130,246,0.4);
+    }
+    button.btn:hover, a.btn:hover { filter: brightness(1.08); text-decoration: none; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    textarea, input[type="text"], input[type="number"], select {
+      width: 100%; background: #0c1219; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px; font-family: var(--mono); font-size: 0.84rem;
+    }
+    textarea { min-height: 150px; resize: vertical; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+    .kpi {
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px;
+    }
+    .kpi .k { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .v { font-size: 1.32rem; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; margin-top: 10px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+      background: rgba(59,130,246,0.16); color: #93c5fd;
+    }
+    .pill.crit { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .pill.warn { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .pill.ok { background: rgba(16,185,129,0.2); color: #6ee7b7; }
+    .pro-bar {
+      margin-top: 16px; padding: 14px 16px; border-radius: 10px;
+      background: linear-gradient(90deg, rgba(16,185,129,0.12), rgba(59,130,246,0.12));
+      border: 1px solid rgba(16,185,129,0.35);
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .pro-bar p { margin: 0; font-size: 0.88rem; }
+    .pro-bar small { color: var(--muted); display: block; }
+    .invoice-preview {
+      background: #fff; color: #111827; border-radius: 10px; padding: 20px;
+      font-family: var(--sans); margin-top: 12px;
+    }
+    .invoice-preview h3 { margin: 0 0 8px; }
+    .invoice-preview table th, .invoice-preview table td { border-bottom-color: #e5e7eb; color: #111827; }
+    .extras {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 22px;
+    }
+    .extra-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px;
+    }
+    .extra-card h3 { margin: 0 0 6px; font-size: 1rem; }
+    .extra-card p { margin: 0 0 12px; font-size: 0.85rem; color: var(--muted); }
+    footer {
+      margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border);
+      color: var(--muted); font-size: 0.82rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <h1>QuantEdge Local-First Tools</h1>
+        <p>100% browser-side privacy utilities. Your bank CSVs, resumes, and .env secrets never leave your device.</p>
+      </div>
+      <div class="badge-row">
+        <span class="badge ok">Zero Server Uploads</span>
+        <span class="badge">Zero Telemetry</span>
+        <span class="badge">Instant Polygon USDC / Telegram Pro ZIP</span>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="tax" role="tab" aria-selected="true">
+        <span class="tab-title">1. Bank CSV Tax Categorizer</span>
+        <span class="tab-sub">2026 Year-End IRS Schedule C / VAT</span>
+      </button>
+      <button class="tab-btn" data-tab="ats" role="tab" aria-selected="false">
+        <span class="tab-title">2. ATS Resume vs JD Matcher</span>
+        <span class="tab-sub">Keyword Coverage &amp; Skill Gap Score</span>
+      </button>
+      <button class="tab-btn" data-tab="sec" role="tab" aria-selected="false">
+        <span class="tab-title">3. Secret &amp; Crypto Key Scanner</span>
+        <span class="tab-sub">EVM / SOL / AWS / OpenAI / GitHub</span>
+      </button>
+      <button class="tab-btn" data-tab="inv" role="tab" aria-selected="false">
+        <span class="tab-title">4. Freelancer Invoice Studio</span>
+        <span class="tab-sub">Instant Print-to-PDF Invoice</span>
+      </button>
+    </nav>
+
+    <!-- TOOL 1: TAX CSV CATEGORIZER -->
+    <section id="panel-tax" class="tool-panel active card">
+      <div class="panel-head">
+        <h2>Offline Bank Statement &amp; Tax Expense Categorizer (Lite)</h2>
+        <div class="btn-row">
+          <button class="btn" id="tax-sample">Load Sample CSV</button>
+          <button class="btn primary" id="tax-run">Categorize Transactions</button>
+        </div>
+      </div>
+      <label for="tax-input">Paste CSV (Date, Description, Amount) — processed 100% locally in your browser (Lite previews up to 15 rows):</label>
+      <textarea id="tax-input" placeholder="date,description,amount&#10;2026-12-01,AWS Cloud Services,-84.20"></textarea>
+      <div class="kpi-grid" id="tax-kpis"></div>
+      <div style="overflow-x:auto">
+        <table id="tax-table">
+          <thead><tr><th>Date</th><th>Description</th><th>Category (Schedule C)</th><th>Amount</th><th>Status</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="pro-bar">
+        <p><strong>Need Unlimited Rows + Print-to-PDF Tax Report + Zero-Dep Python CLI?</strong>
+          <small>Includes full offline HTML app, Schedule C / VAT rules engine, duplicate detector &amp; CLI (1-time $4, instant ZIP download).</small>
+        </p>
+        <div class="btn-row">
+          <a class="btn primary" href="https://stabledeliver.com/c/e0eff34d-4e67-4aa0-a6ce-4fc363790525" target="_blank" rel="noopener">Get Pro ZIP — $4 USDC (Instant)</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOOL 2: ATS RESUME MATCHER -->
+    <section id="panel-ats" class="tool-panel card">
+      <div class="panel-head">
+        <h2>Offline ATS Resume vs Job Description Matcher (Lite)</h2>
+        <div class="btn-row">
+          <button class="btn" id="ats-sample">Load Sample Resume &amp; JD</button>
+          <button class="btn primary" id="ats-run">Analyze ATS Match</button>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="ats-resume">Your Resume Text:</label>
+          <textarea id="ats-resume" placeholder="Paste your resume plain text here..."></textarea>
+        </div>
+        <div>
+          <label for="ats-jd">Target Job Description:</label>
+          <textarea id="ats-jd" placeholder="Paste the job description here..."></textarea>
+        </div>
+      </div>
+      <div class="kpi-grid" id="ats-kpis"></div>
+      <div id="ats-missing"></div>
+      <div class="pro-bar">
+        <p><strong>Get Full Offline ATS Workbench (HTML + Python CLI + JSON/MD Export)</strong>
+          <small>Includes TF-IDF similarity, action verb audit, formatting checks &amp; batch CLI for $3 one-time (0 API keys, instant ZIP).</small>
+        </p>
+        <div class="btn-row">
+          <a class="btn primary" href="https://stabledeliver.com/c/077ce32c-4b7a-42c2-a61e-f5f17dc44131" target="_blank" rel="noopener">Get Pro ZIP — $3 USDC (Instant)</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOOL 3: SECRET & CRYPTO KEY SCANNER -->
+    <section id="panel-sec" class="tool-panel card">
+      <div class="panel-head">
+        <h2>Offline Secret &amp; Crypto Key Leak Scanner (Lite)</h2>
+        <div class="btn-row">
+          <button class="btn" id="sec-sample">Load Synthetic Test Secrets</button>
+          <button class="btn primary" id="sec-run">Scan Locally</button>
+        </div>
+      </div>
+      <label for="sec-input">Paste .env, config, git diff, or logs — scanned purely in local browser memory:</label>
+      <textarea id="sec-input" placeholder="Paste config or code snippet to check for leaked keys..."></textarea>
+      <div class="kpi-grid" id="sec-kpis"></div>
+      <div style="overflow-x:auto">
+        <table id="sec-table">
+          <thead><tr><th>Line</th><th>Severity</th><th>Rule</th><th>Redacted Match</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="pro-bar">
+        <p><strong>Get Full CLI + Git Pre-Commit Hook + Recursive Directory Scanner</strong>
+          <small>Scan entire repositories offline before pushing. Includes HTML dashboard + zero-dep Python 3.12 CLI ($3 one-time, instant ZIP).</small>
+        </p>
+        <div class="btn-row">
+          <a class="btn primary" href="https://stabledeliver.com/c/9d0616f1-d0e0-490f-9f1a-3226cda8ea78" target="_blank" rel="noopener">Get Pro ZIP — $3 USDC (Instant)</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOOL 4: FREELANCER INVOICE STUDIO -->
+    <section id="panel-inv" class="tool-panel card">
+      <div class="panel-head">
+        <h2>Offline Freelancer Invoice Studio (Lite)</h2>
+        <div class="btn-row">
+          <button class="btn primary" id="inv-print">Print / Save PDF</button>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="inv-from">From (Your Name / Studio)</label>
+          <input type="text" id="inv-from" value="Alex Rivera — Independent Dev Studio" />
+        </div>
+        <div>
+          <label for="inv-to">Bill To (Client)</label>
+          <input type="text" id="inv-to" value="Acme Labs Inc." />
+        </div>
+        <div>
+          <label for="inv-num">Invoice #</label>
+          <input type="text" id="inv-num" value="INV-2026-104" />
+        </div>
+        <div>
+          <label for="inv-item">Service Description &amp; Amount (USD)</label>
+          <div style="display:flex;gap:8px">
+            <input type="text" id="inv-item" value="Backend API Integration &amp; Audit" />
+            <input type="number" id="inv-amt" value="1250" style="max-width:120px" />
+          </div>
+        </div>
+      </div>
+      <div class="invoice-preview" id="inv-preview"></div>
+      <div class="pro-bar">
+        <p><strong>Get Full Multi-Line Invoice, Receipt &amp; Expense Ledger Studio (HTML + CLI)</strong>
+          <small>Supports multiple line items, VAT/tax rates, crypto wallet QR notes, JSON backup &amp; batch CLI ($3 one-time, instant ZIP).</small>
+        </p>
+        <div class="btn-row">
+          <a class="btn primary" href="https://stabledeliver.com/c/e5609208-f72f-47c6-bf2c-18ce059af1fa" target="_blank" rel="noopener">Get Pro ZIP — $3 USDC (Instant)</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXTRA BUNDLES -->
+    <div class="extras">
+      <div class="extra-card">
+        <h3>n8n Crypto, Trading &amp; AI Alerts Pack ($4)</h3>
+        <p>5 validated standard-node n8n JSON workflows: Hyperliquid Funding Extremes, Polymarket Whale Alerts, On-Chain Balance Watch, GitHub Release Monitor &amp; AI Digest.</p>
+        <a class="btn primary" href="https://stabledeliver.com/c/5dcec9ab-9688-4334-8cbb-845400850c36" target="_blank" rel="noopener">Get n8n Pack — $4 USDC</a>
+      </div>
+      <div class="extra-card">
+        <h3>Polymarket &amp; Hyperliquid Live Scanner</h3>
+        <p>Live NegRisk CLOB arbitrage verifier, smart-money whale tracker, and Hyperliquid extreme funding rate alerts in Web &amp; Telegram.</p>
+        <div class="btn-row">
+          <a class="btn secondary" href="https://bgdnkor.github.io/poly-edge/" target="_blank" rel="noopener">Open Web Scanner</a>
+          <a class="btn" href="https://t.me/Mageckindel_bot" target="_blank" rel="noopener">Telegram Bot</a>
+        </div>
+      </div>
+      <div class="extra-card">
+        <h3>QuantEdge Labs Storefront</h3>
+        <p>All offline developer utilities, datasets &amp; automation packs. Instant crypto delivery via Polygon USDC/USDT (0% buyer fee) or Telegram CryptoBot.</p>
+        <a class="btn" href="https://github.com/bgdnkor/local-tools" target="_blank" rel="noopener">View on GitHub</a>
+      </div>
+    </div>
+
+    <footer>
+      <span>QuantEdge Labs — 100% Client-Side Local-First Utilities (MIT Lite / Commercial Pro ZIP)</span>
+      <span>Zero cookies · Zero analytics · Works offline after page load</span>
+    </footer>
+  </div>
+
+  <script>
+    // Tab switching
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.tool-panel');
+    function activateTab(id) {
+      tabBtns.forEach(b => {
+        const on = b.dataset.tab === id;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      panels.forEach(p => p.classList.toggle('active', p.id === 'panel-' + id));
+    }
+    tabBtns.forEach(b => b.addEventListener('click', () => activateTab(b.dataset.tab)));
+    if (location.hash) {
+      const h = location.hash.replace('#', '');
+      if (['tax', 'ats', 'sec', 'inv'].includes(h)) activateTab(h);
+    }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    // --- 1. TAX CSV CATEGORIZER ---
+    const TAX_RULES = [
+      { cat: 'Software & Cloud (Line 18)', rx: /aws|amazon web|cloudflare|vercel|github|openai|anthropic|hetzner|digitalocean|figma|notion|linear|slack|google workspace|stripe/i },
+      { cat: 'Travel & Transport (Line 24a)', rx: /uber|lyft|delta|united|lufthansa|airbnb|hotel|flight|rail|train|parking/i },
+      { cat: 'Meals 50% (Line 24b)', rx: /coffee|starbucks|cafe|restaurant|lunch|dinner|doordash|ubereats/i },
+      { cat: 'Marketing & Ads (Line 8)', rx: /meta ads|google ads|x ads|twitter|mailchimp|convertkit|domain|namecheap/i },
+      { cat: 'Contractors & Fees (Line 11)', rx: /upwork|fiverr|contractor|legal|accountant|cpa|wise fee|bank fee/i },
+      { cat: 'Client Revenue (Income)', rx: /stripe payout|invoice|client|wire in|retainer|consulting/i }
+    ];
+    const SAMPLE_TAX = `date,description,amount
+2026-12-01,AWS Cloud Services,-128.40
+2026-12-02,Client Wire In - Acme Labs,3200.00
+2026-12-03,GitHub Copilot & Actions,-39.00
+2026-12-03,GitHub Copilot & Actions,-39.00
+2026-12-05,Hetzner Dedicated Server,-54.20
+2026-12-07,Uber Airport Transfer,-42.50
+2026-12-09,Starbucks Client Coffee,-18.60
+2026-12-12,Namecheap Domain Renewal,-24.98
+2026-12-15,Upwork UI Contractor,-350.00
+2026-12-18,Stripe Payout - Consulting,1850.00`;
+
+    function runTax() {
+      const lines = document.getElementById('tax-input').value.trim().split(/\r?\n/).filter(Boolean);
+      const rows = [];
+      const seen = new Set();
+      let income = 0, expense = 0, dupes = 0;
+      for (let i = 0; i < lines.length && rows.length < 15; i++) {
+        const parts = lines[i].split(',').map(s => s.trim().replace(/^"|"$/g, ''));
+        if (parts.length < 3) continue;
+        const amt = parseFloat(parts[2]);
+        if (Number.isNaN(amt)) continue;
+        const key = `${parts[0]}|${parts[1].toLowerCase()}|${amt.toFixed(2)}`;
+        const isDup = seen.has(key);
+        if (isDup) dupes++; else seen.add(key);
+        let cat = amt >= 0 ? 'Gross Receipts (Income)' : 'Other Business Expense';
+        for (const r of TAX_RULES) { if (r.rx.test(parts[1])) { cat = r.cat; break; } }
+        if (!isDup) { if (amt >= 0) income += amt; else expense += Math.abs(amt); }
+        rows.push({ date: parts[0], desc: parts[1], cat, amt, isDup });
+      }
+      document.getElementById('tax-kpis').innerHTML = `
+        <div class="kpi"><div class="k">Rows Parsed</div><div class="v">${rows.length}</div></div>
+        <div class="kpi"><div class="k">Total Income</div><div class="v" style="color:#34d399">$${income.toFixed(2)}</div></div>
+        <div class="kpi"><div class="k">Deductible Exp.</div><div class="v" style="color:#f59e0b">$${expense.toFixed(2)}</div></div>
+        <div class="kpi"><div class="k">Net Profit</div><div class="v">$${(income - expense).toFixed(2)}</div></div>
+        <div class="kpi"><div class="k">Duplicates Flagged</div><div class="v" style="color:${dupes ? '#ef4444' : '#34d399'}">${dupes}</div></div>
+      `;
+      document.querySelector('#tax-table tbody').innerHTML = rows.map(r => `
+        <tr>
+          <td>${esc(r.date)}</td>
+          <td>${esc(r.desc)}</td>
+          <td><span class="pill">${esc(r.cat)}</span></td>
+          <td style="font-family:var(--mono);color:${r.amt >= 0 ? '#34d399' : '#fca5a5'}">${r.amt >= 0 ? '+' : ''}${r.amt.toFixed(2)}</td>
+          <td>${r.isDup ? '<span class="pill crit">DUPLICATE</span>' : '<span class="pill ok">OK</span>'}</td>
+        </tr>
+      `).join('');
+    }
+    document.getElementById('tax-sample').addEventListener('click', () => {
+      document.getElementById('tax-input').value = SAMPLE_TAX;
+      runTax();
+    });
+    document.getElementById('tax-run').addEventListener('click', runTax);
+
+    // --- 2. ATS RESUME MATCHER ---
+    const STOP = new Set('the,and,for,with,that,this,from,your,have,will,are,our,you,all,not,but,can,was,were,has,had,into,over,more,than,they,their,about,work,team,experience,years,using,role,skills'.split(','));
+    function tokenize(txt) {
+      return (txt.toLowerCase().match(/[a-z0-9+#.]{2,}/g) || []).filter(w => !STOP.has(w) && !/^\d+$/.test(w));
+    }
+    function runAts() {
+      const resTokens = new Set(tokenize(document.getElementById('ats-resume').value));
+      const jdList = tokenize(document.getElementById('ats-jd').value);
+      const freq = {};
+      jdList.forEach(w => { freq[w] = (freq[w] || 0) + 1; });
+      const uniqueJd = Object.keys(freq);
+      const matched = uniqueJd.filter(w => resTokens.has(w));
+      const missing = uniqueJd.filter(w => !resTokens.has(w)).sort((a, b) => freq[b] - freq[a]).slice(0, 12);
+      const score = uniqueJd.length ? Math.round((matched.length / uniqueJd.length) * 100) : 0;
+      document.getElementById('ats-kpis').innerHTML = `
+        <div class="kpi"><div class="k">ATS Match Score</div><div class="v" style="color:${score >= 70 ? '#34d399' : '#f59e0b'}">${score}%</div></div>
+        <div class="kpi"><div class="k">Matched Keywords</div><div class="v">${matched.length}</div></div>
+        <div class="kpi"><div class="k">Unique JD Terms</div><div class="v">${uniqueJd.length}</div></div>
+        <div class="kpi"><div class="k">Missing Top Terms</div><div class="v" style="color:#fca5a5">${missing.length}</div></div>
+      `;
+      document.getElementById('ats-missing').innerHTML = missing.length
+        ? `<p style="font-size:0.86rem;color:var(--muted);margin:8px 0">Top missing keywords from Job Description:</p><div style="display:flex;flex-wrap:wrap;gap:6px">${missing.map(w => `<span class="pill warn">${esc(w)} (${freq[w]}x)</span>`).join('')}</div>`
+        : '<p style="color:#34d399;font-size:0.88rem">All extracted JD keywords are present in your resume!</p>';
+    }
+    document.getElementById('ats-sample').addEventListener('click', () => {
+      document.getElementById('ats-resume').value = 'Senior Python & TypeScript Engineer with 6 years building FastAPI microservices, PostgreSQL databases, Docker containers, CI/CD pipelines, and React dashboards.';
+      document.getElementById('ats-jd').value = 'Looking for a Backend Engineer skilled in Python, FastAPI, PostgreSQL, Redis, Kubernetes, Terraform, AWS, Docker, GraphQL, and automated pytest testing.';
+      runAts();
+    });
+    document.getElementById('ats-run').addEventListener('click', runAts);
+
+    // --- 3. SECRET & CRYPTO KEY SCANNER ---
+    const SEC_RULES = [
+      { name: 'EVM Private Key (64 hex)', sev: 'CRITICAL', rx: /(?:0x)?[a-fA-F0-9]{64}\b/g },
+      { name: 'OpenAI API Key', sev: 'CRITICAL', rx: /sk-(?:proj-)?[A-Za-z0-9_-]{20,}/g },
+      { name: 'GitHub PAT', sev: 'CRITICAL', rx: /gh[pousr]_[A-Za-z0-9]{30,}/g },
+      { name: 'AWS Access Key ID', sev: 'HIGH', rx: /AKIA[0-9A-Z]{16}/g },
+      { name: 'Telegram Bot Token', sev: 'HIGH', rx: /\b\d{8,10}:[A-Za-z0-9_-]{35}\b/g },
+      { name: 'Generic Secret Assignment', sev: 'MEDIUM', rx: /(?:SECRET|PRIVATE_KEY|API_KEY|PASSWORD)\s*=\s*['"]?[^\s'"]{8,}/gi }
+    ];
+    function mask(s) { return s.length <= 10 ? '***' : s.slice(0, 6) + '…' + s.slice(-4); }
+    function runSec() {
+      const lines = document.getElementById('sec-input').value.split(/\r?\n/);
+      const hits = [];
+      lines.forEach((line, idx) => {
+        for (const r of SEC_RULES) {
+          r.rx.lastIndex = 0;
+          let m;
+          while ((m = r.rx.exec(line)) !== null) {
+            hits.push({ line: idx + 1, sev: r.sev, name: r.name, val: mask(m[0]) });
+          }
+        }
+      });
+      const crit = hits.filter(h => h.sev === 'CRITICAL').length;
+      document.getElementById('sec-kpis').innerHTML = `
+        <div class="kpi"><div class="k">Lines Scanned</div><div class="v">${lines.length}</div></div>
+        <div class="kpi"><div class="k">Total Findings</div><div class="v" style="color:${hits.length ? '#ef4444' : '#34d399'}">${hits.length}</div></div>
+        <div class="kpi"><div class="k">Critical Leaks</div><div class="v" style="color:${crit ? '#ef4444' : '#34d399'}">${crit}</div></div>
+      `;
+      document.querySelector('#sec-table tbody').innerHTML = hits.length
+        ? hits.map(h => `<tr><td>L${h.line}</td><td><span class="pill ${h.sev === 'CRITICAL' ? 'crit' : 'warn'}">${h.sev}</span></td><td>${esc(h.name)}</td><td style="font-family:var(--mono)">${esc(h.val)}</td></tr>`).join('')
+        : '<tr><td colspan="4" style="color:#34d399">Clean — no secret or private key patterns detected.</td></tr>';
+    }
+    document.getElementById('sec-sample').addEventListener('click', () => {
+      document.getElementById('sec-input').value =
+        'NODE_ENV=production\nOPENAI_KEY=sk-proj-SyntheticDemoKey1234567890abcdef\nAWS_ID=AKIAIOSFODNN7EXAMPLE\nDEPLOY_PK=0x4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318\n';
+      runSec();
+    });
+    document.getElementById('sec-run').addEventListener('click', runSec);
+
+    // --- 4. FREELANCER INVOICE STUDIO ---
+    function renderInvoice() {
+      const from = document.getElementById('inv-from').value;
+      const to = document.getElementById('inv-to').value;
+      const num = document.getElementById('inv-num').value;
+      const item = document.getElementById('inv-item').value;
+      const amt = parseFloat(document.getElementById('inv-amt').value) || 0;
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById('inv-preview').innerHTML = `
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+          <div><h3>INVOICE ${esc(num)}</h3><div style="font-size:0.86rem;color:#4b5563">Date: ${today}</div></div>
+          <div style="text-align:right;font-size:0.88rem"><strong>${esc(from)}</strong></div>
+        </div>
+        <div style="font-size:0.88rem;margin-bottom:12px"><strong>Bill To:</strong> ${esc(to)}</div>
+        <table><thead><tr><th>Description</th><th style="text-align:right">Total (USD)</th></tr></thead>
+        <tbody><tr><td>${esc(item)}</td><td style="text-align:right;font-weight:700">$${amt.toFixed(2)}</td></tr></tbody></table>
+        <div style="text-align:right;margin-top:14px;font-size:1.1rem;font-weight:700">Amount Due: $${amt.toFixed(2)}</div>
+      `;
+    }
+    ['inv-from', 'inv-to', 'inv-num', 'inv-item', 'inv-amt'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderInvoice);
+    });
+    document.getElementById('inv-print').addEventListener('click', () => window.print());
+
+    // Initial render
+    document.getElementById('tax-input').value = SAMPLE_TAX;
+    runTax();
+    renderInvoice();
+  </script>
+</body>
+</html>
