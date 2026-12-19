@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Polymarket &amp; Hyperliquid 1-Click USDC Bridge — QuantEdge Local Tools</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --card: #121923;
+      --border: #1f2b3a;
+      --text: #e6edf3;
+      --muted: #8b9bb0;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px 14px 48px;
+    }
+    .wrap { max-width: 680px; margin: 0 auto; }
+    .top-nav {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; font-size: 13px;
+    }
+    .top-nav a { color: var(--muted); text-decoration: none; }
+    .top-nav a:hover { color: var(--accent); }
+    h1 { font-size: 24px; margin: 0 0 6px; }
+    .sub { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
+    .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .preset-btn {
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
+      padding: 12px; border-radius: 10px; cursor: pointer; text-align: left;
+      transition: border-color .15s;
+    }
+    .preset-btn:hover, .preset-btn.active { border-color: var(--accent); }
+    .preset-title { font-weight: 600; font-size: 14px; display: block; }
+    .preset-sub { font-size: 12px; color: var(--muted); }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px; margin-bottom: 16px;
+    }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    select, input {
+      width: 100%; background: #0d131b; color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; font-size: 14px;
+    }
+    .row { margin-top: 12px; }
+    .quote-box {
+      background: #0d131b; border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px; margin-top: 14px; font-size: 13px;
+    }
+    .q-line { display: flex; justify-content: space-between; margin: 4px 0; }
+    .q-val { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .btn {
+      width: 100%; margin-top: 14px; padding: 12px 16px; border: 0;
+      border-radius: 9px; font-size: 15px; font-weight: 600; cursor: pointer;
+      background: var(--accent); color: #04130c;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-sec {
+      background: transparent; border: 1px solid var(--border); color: var(--text);
+      margin-top: 8px;
+    }
+    .btn-sec:hover { border-color: var(--accent); background: #0d131b; }
+    .status { margin-top: 10px; font-size: 13px; color: var(--muted); word-break: break-word; }
+    .status.ok { color: var(--accent); }
+    .status.err { color: var(--err); }
+    .badge {
+      display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 99px;
+      background: rgba(16,185,129,.12); color: var(--accent); border: 1px solid rgba(16,185,129,.3);
+    }
+    footer { font-size: 12px; color: var(--muted); text-align: center; margin-top: 20px; }
+    @media (max-width: 540px) { .presets, .grid2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top-nav">
+      <a href="./index.html">← All Local Tools</a>
+      <span class="badge">deBridge DLN · Non-Custodial</span>
+    </div>
+    <h1>1-Click Polymarket &amp; Hyperliquid USDC Bridge</h1>
+    <p class="sub">Instant cross-chain USDC routing directly from your browser wallet. Powered by deBridge DLN (~2–15s settlement). Transparent 0.5% builder routing fee.</p>
+
+    <div class="presets">
+      <button class="preset-btn active" id="presetPoly" type="button">
+        <span class="preset-title">Fund Polymarket</span>
+        <span class="preset-sub">Base USDC → Polygon USDC.e</span>
+      </button>
+      <button class="preset-btn" id="presetHL" type="button">
+        <span class="preset-title">Fund Hyperliquid</span>
+        <span class="preset-sub">Base USDC → Arbitrum USDC</span>
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="grid2">
+        <div>
+          <label for="srcChain">From Chain (USDC)</label>
+          <select id="srcChain">
+            <option value="8453" selected>Base (USDC)</option>
+            <option value="42161">Arbitrum (USDC)</option>
+            <option value="137">Polygon (USDC.e)</option>
+            <option value="10">Optimism (USDC)</option>
+            <option value="1">Ethereum (USDC)</option>
+          </select>
+        </div>
+        <div>
+          <label for="dstChain">To Chain (USDC)</label>
+          <select id="dstChain">
+            <option value="137" selected>Polygon (USDC.e · Polymarket)</option>
+            <option value="42161">Arbitrum (USDC · Hyperliquid)</option>
+            <option value="8453">Base (USDC)</option>
+            <option value="10">Optimism (USDC)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <label for="amountUsd">Amount (USDC)</label>
+        <input id="amountUsd" type="number" min="5" step="1" value="100" />
+      </div>
+
+      <div class="quote-box" id="quoteBox">
+        <div class="q-line"><span>Estimated Output</span><span class="q-val" id="qOut">Loading quote…</span></div>
+        <div class="q-line"><span>Est. Settlement Time</span><span class="q-val" id="qTime">—</span></div>
+        <div class="q-line"><span>Protocol + Builder Fee</span><span class="q-val" id="qFee">0.50% + gas</span></div>
+        <div class="q-line"><span>Route</span><span class="q-val" id="qRoute">deBridge DLN</span></div>
+      </div>
+
+      <button class="btn" id="bridgeBtn" type="button">Connect Wallet &amp; Bridge USDC</button>
+      <button class="btn btn-sec" id="refreshBtn" type="button">Refresh Live Quote</button>
+      <div class="status" id="statusMsg">Ready. Quote updates automatically.</div>
+    </div>
+
+    <footer>
+      100% client-side · Zero custody · Need 2026 Polymarket/Hyperliquid tax export? <a href="./tax-2026.html" style="color:var(--accent)">Open Form 8949 CSV Exporter →</a>
+    </footer>
+  </div>
+
+  <script>
+    const AFFILIATE = "0x07cc7213584460407466aC7c3Fe2B00022d8Ab63";
+    const FEE_PCT = "0.5";
+    const TOKENS = {
+      "8453":  { name: "Base",     symbol: "USDC",   addr: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", decimals: 6 },
+      "42161": { name: "Arbitrum", symbol: "USDC",   addr: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831", decimals: 6 },
+      "137":   { name: "Polygon",  symbol: "USDC.e", addr: "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174", decimals: 6 },
+      "10":    { name: "Optimism", symbol: "USDC",   addr: "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85", decimals: 6 },
+      "1":     { name: "Ethereum", symbol: "USDC",   addr: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", decimals: 6 }
+    };
+
+    const $ = (id) => document.getElementById(id);
+    let lastQuote = null;
+    let connectedAddr = null;
+
+    function setStatus(msg, cls = "") {
+      const el = $("statusMsg");
+      el.textContent = msg;
+      el.className = "status" + (cls ? " " + cls : "");
+    }
+
+    async function fetchQuote() {
+      const src = $("srcChain").value;
+      const dst = $("dstChain").value;
+      const amt = parseFloat($("amountUsd").value || "0");
+      if (src === dst) {
+        $("qOut").textContent = "Select different chains";
+        setStatus("Source and destination chains must differ.", "err");
+        lastQuote = null;
+        return;
+      }
+      if (!amt || amt < 1) {
+        $("qOut").textContent = "Enter >= 1 USDC";
+        lastQuote = null;
+        return;
+      }
+      const rawIn = Math.round(amt * 1e6).toString();
+      const params = new URLSearchParams({
+        srcChainId: src,
+        srcChainTokenIn: TOKENS[src].addr,
+        srcChainTokenInAmount: rawIn,
+        dstChainId: dst,
+        dstChainTokenOut: TOKENS[dst].addr,
+        dstChainTokenOutAmount: "auto",
+        affiliateFeePercent: FEE_PCT,
+        affiliateFeeRecipient: AFFILIATE
+      });
+      $("qOut").textContent = "Fetching live DLN quote…";
+      try {
+        const res = await fetch("https://dln.debridge.finance/v1.0/dln/order/quote?" + params.toString());
+        const data = await res.json();
+        if (!res.ok || !data.estimation) {
+          throw new Error(data.errorMessage || "Quote unavailable");
+        }
+        lastQuote = data;
+        const outToken = data.estimation.dstChainTokenOut;
+        const outVal = (Number(outToken.recommendedAmount || outToken.amount) / 1e6).toFixed(4);
+        const sec = data.order && data.order.approximateFulfillmentDelay ? data.order.approximateFulfillmentDelay : 5;
+        $("qOut").textContent = `${outVal} ${TOKENS[dst].symbol}`;
+        $("qTime").textContent = `~${sec}s`;
+        $("qFee").textContent = `0.50% builder + protocol`;
+        $("qRoute").textContent = `${TOKENS[src].name} → ${TOKENS[dst].name}`;
+        setStatus("Live deBridge DLN quote verified.", "ok");
+      } catch (err) {
+        lastQuote = null;
+        $("qOut").textContent = "Quote error";
+        setStatus("Quote failed: " + err.message, "err");
+      }
+    }
+
+    async function executeBridge() {
+      if (!window.ethereum) {
+        setStatus("No EVM wallet detected. Install MetaMask or Rabby to execute on-chain.", "err");
+        return;
+      }
+      const src = $("srcChain").value;
+      const dst = $("dstChain").value;
+      const amt = parseFloat($("amountUsd").value || "0");
+      if (src === dst || amt < 1) {
+        setStatus("Invalid chain pair or amount.", "err");
+        return;
+      }
+      try {
+        setStatus("Requesting wallet connection…");
+        const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+        connectedAddr = accounts[0];
+        const targetHex = "0x" + Number(src).toString(16);
+        try {
+          await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: targetHex }] });
+        } catch (swErr) {
+          setStatus("Please switch your wallet to " + TOKENS[src].name + " and try again.", "err");
+          return;
+        }
+        setStatus("Building deBridge DLN transaction…");
+        const rawIn = Math.round(amt * 1e6).toString();
+        const params = new URLSearchParams({
+          srcChainId: src,
+          srcChainTokenIn: TOKENS[src].addr,
+          srcChainTokenInAmount: rawIn,
+          dstChainId: dst,
+          dstChainTokenOut: TOKENS[dst].addr,
+          dstChainTokenOutAmount: "auto",
+          dstChainTokenOutRecipient: connectedAddr,
+          srcChainOrderAuthorityAddress: connectedAddr,
+          dstChainOrderAuthorityAddress: connectedAddr,
+          affiliateFeePercent: FEE_PCT,
+          affiliateFeeRecipient: AFFILIATE
+        });
+        const res = await fetch("https://dln.debridge.finance/v1.0/dln/order/create-tx?" + params.toString());
+        const data = await res.json();
+        if (!res.ok || !data.tx) {
+          throw new Error(data.errorMessage || "create-tx failed");
+        }
+        // Approve ERC-20 spending to deBridge router
+        const spender = data.tx.to.toLowerCase().replace("0x", "").padStart(64, "0");
+        const amtHex = BigInt(rawIn).toString(16).padStart(64, "0");
+        const approveData = "0x095ea7b3" + spender + amtHex;
+        setStatus("Step 1/2: Approve USDC in wallet…");
+        await window.ethereum.request({
+          method: "eth_sendTransaction",
+          params: [{ from: connectedAddr, to: TOKENS[src].addr, data: approveData }]
+        });
+        setStatus("Step 2/2: Confirm bridge transaction in wallet…");
+        const txHash = await window.ethereum.request({
+          method: "eth_sendTransaction",
+          params: [{
+            from: connectedAddr,
+            to: data.tx.to,
+            data: data.tx.data,
+            value: "0x" + BigInt(data.tx.value || "0").toString(16)
+          }]
+        });
+        setStatus("Bridge submitted! Tx: " + txHash, "ok");
+      } catch (err) {
+        setStatus("Bridge cancelled/failed: " + (err.message || err), "err");
+      }
+    }
+
+    $("presetPoly").addEventListener("click", () => {
+      $("presetPoly").classList.add("active");
+      $("presetHL").classList.remove("active");
+      $("srcChain").value = "8453";
+      $("dstChain").value = "137";
+      fetchQuote();
+    });
+    $("presetHL").addEventListener("click", () => {
+      $("presetHL").classList.add("active");
+      $("presetPoly").classList.remove("active");
+      $("srcChain").value = "8453";
+      $("dstChain").value = "42161";
+      fetchQuote();
+    });
+    $("srcChain").addEventListener("change", fetchQuote);
+    $("dstChain").addEventListener("change", fetchQuote);
+    $("amountUsd").addEventListener("input", () => { clearTimeout(window._qt); window._qt = setTimeout(fetchQuote, 350); });
+    $("refreshBtn").addEventListener("click", fetchQuote);
+    $("bridgeBtn").addEventListener("click", executeBridge);
+    fetchQuote();
+  </script>
+</body>
+</html>
