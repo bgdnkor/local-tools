@@ -45,8 +45,8 @@
     }
     .tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
       background: var(--card);
       padding: 5px;
       border-radius: 12px;
@@ -57,11 +57,14 @@
       background: transparent;
       color: var(--hint);
       border: none;
-      padding: 9px 6px;
+      padding: 8px 4px;
       border-radius: 8px;
-      font-size: 0.85rem;
+      font-size: 0.78rem;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .tab-btn.active {
       background: var(--accent);
@@ -169,13 +172,28 @@
   </div>
 
   <div class="tabs">
-    <button class="tab-btn active" data-tab="tlh">TLH Scanner</button>
-    <button class="tab-btn" data-tab="swap">0-KYC Swap</button>
-    <button class="tab-btn" data-tab="pro">Pro &amp; Tools</button>
+    <button class="tab-btn active" data-tab="alpha">&#9889; Alpha</button>
+    <button class="tab-btn" data-tab="tlh">TLH</button>
+    <button class="tab-btn" data-tab="swap">Swap</button>
+    <button class="tab-btn" data-tab="pro">Pro</button>
+  </div>
+
+  <!-- TAB 0: LIVE HYPERLIQUID FUNDING & OI ALPHA -->
+  <div id="tab-alpha" class="panel active">
+    <div class="card">
+      <h2>Live Hyperliquid Funding APR</h2>
+      <p class="muted">Real-time annualized funding rates &amp; Open Interest from Hyperliquid L1. Top 3 free; all pairs + CSV with Pro ($4 USDC).</p>
+      <label for="alpha-min-oi">Min Open Interest ($ USD)</label>
+      <input id="alpha-min-oi" type="number" value="500000" min="0" step="50000" />
+      <button id="scan-alpha-btn" class="btn">Scan Live Funding Extremes</button>
+      <button id="export-alpha-csv-btn" class="btn btn-secondary" style="display:none;">Download Full CSV (Pro)</button>
+      <div id="alpha-status" class="muted" style="margin-top:8px;"></div>
+      <div id="alpha-list" style="margin-top:8px;"></div>
+    </div>
   </div>
 
   <!-- TAB 1: HYPERLIQUID TAX-LOSS HARVESTING -->
-  <div id="tab-tlh" class="panel active">
+  <div id="tab-tlh" class="panel">
     <div class="card">
       <h2>Hyperliquid Tax-Loss Harvesting (Dec 31)</h2>
       <p class="muted">Scan any public <code>0x...</code> Hyperliquid wallet for unrealized perp losses you can harvest before Dec 31, 2026.</p>
@@ -233,6 +251,22 @@
   <!-- TAB 3: PRO & TOOLS -->
   <div id="tab-pro" class="panel">
     <div class="card">
+      <h2>Pro Pass — Instant $4 USDC On-Chain Unlock</h2>
+      <p class="muted">0% fee, 0 KYC. Send <strong>4.00 USDC</strong> on Base, Arbitrum, or Polygon to unlock all Hyperliquid Alpha pairs + CSV exports + Tax-2026 Pro.</p>
+      <label for="pro-chain">Network</label>
+      <select id="pro-chain">
+        <option value="base">Base (USDC)</option>
+        <option value="arbitrum">Arbitrum One (USDC)</option>
+        <option value="polygon">Polygon PoS (USDC)</option>
+      </select>
+      <label for="pro-recipient">Recipient Address (tap to copy)</label>
+      <input id="pro-recipient" type="text" value="0x07cc7213584460407466aC7c3Fe2B00022d8Ab63" readonly />
+      <label for="pro-txhash">Payment Transaction Hash (0x...)</label>
+      <input id="pro-txhash" type="text" placeholder="0x..." autocomplete="off" />
+      <button id="verify-pro-btn" class="btn">Verify On-Chain &amp; Unlock Pro</button>
+      <div id="pro-status" class="muted" style="margin-top:8px;"></div>
+    </div>
+    <div class="card">
       <h2>Pro Tools &amp; Instant CryptoBot Checkout</h2>
       <p class="muted">Pay in USDT, TON, USDC, or BTC via @CryptoBot. Instant delivery, zero KYC.</p>
       <div class="link-row">
@@ -282,6 +316,151 @@
           btn.classList.add("active");
           document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
         });
+      });
+
+      const PAY_RECIPIENT = "0x07cc7213584460407466ac7c3fe2b00022d8ab63";
+      const PRO_MIN_UNITS = 4000000n;
+      const PRO_STORAGE_KEY = "qe_tma_pro_tx_v1";
+      const CHAIN_RPC = {
+        base: { rpc: "https://mainnet.base.org", usdc: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" },
+        arbitrum: { rpc: "https://arb1.arbitrum.io/rpc", usdc: "0xaf88d065e77c8cc2239327c5edb3a432268e5831" },
+        polygon: { rpc: "https://polygon-rpc.com", usdc: "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359" }
+      };
+      const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+      let isProUnlocked = Boolean(localStorage.getItem(PRO_STORAGE_KEY));
+      let lastAlphaRows = [];
+
+      function renderAlphaRows() {
+        const listEl = document.getElementById("alpha-list");
+        const csvBtn = document.getElementById("export-alpha-csv-btn");
+        listEl.textContent = "";
+        if (!lastAlphaRows.length) {
+          csvBtn.style.display = "none";
+          return;
+        }
+        const visible = isProUnlocked ? lastAlphaRows : lastAlphaRows.slice(0, 3);
+        visible.forEach((row) => {
+          const item = document.createElement("div");
+          item.className = "pos-item";
+          const left = document.createElement("span");
+          left.textContent = `${row.coin} (OI $${(row.oiUsd / 1e6).toFixed(2)}M)`;
+          const right = document.createElement("span");
+          right.className = row.apr >= 0 ? "pos" : "neg";
+          right.textContent = `${row.apr >= 0 ? "+" : ""}${row.apr.toFixed(1)}% APR`;
+          item.appendChild(left);
+          item.appendChild(right);
+          listEl.appendChild(item);
+        });
+        if (!isProUnlocked && lastAlphaRows.length > 3) {
+          const gate = document.createElement("div");
+          gate.className = "warn";
+          gate.textContent = `Showing top 3 of ${lastAlphaRows.length} pairs. Unlock Pro ($4 USDC) in the Pro tab to view all pairs & export CSV.`;
+          listEl.appendChild(gate);
+          csvBtn.style.display = "none";
+        } else {
+          csvBtn.style.display = "block";
+        }
+      }
+
+      document.getElementById("scan-alpha-btn").addEventListener("click", async () => {
+        const btn = document.getElementById("scan-alpha-btn");
+        const status = document.getElementById("alpha-status");
+        const minOi = Math.max(0, Number(document.getElementById("alpha-min-oi").value) || 0);
+        btn.disabled = true;
+        status.textContent = "Fetching Hyperliquid metaAndAssetCtxs...";
+        try {
+          const resp = await fetch("https://api.hyperliquid.xyz/info", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ type: "metaAndAssetCtxs" })
+          });
+          if (!resp.ok) throw new Error("HTTP " + resp.status);
+          const payload = await resp.json();
+          const universe = (payload[0] && payload[0].universe) || [];
+          const ctxs = payload[1] || [];
+          const rows = [];
+          for (let i = 0; i < Math.min(universe.length, ctxs.length); i++) {
+            const coin = universe[i].name;
+            const ctx = ctxs[i];
+            const mark = Number(ctx.markPx || ctx.midPx || 0);
+            const oi = Number(ctx.openInterest || 0) * mark;
+            const funding = Number(ctx.funding || 0);
+            const apr = funding * 24 * 365 * 100;
+            if (oi >= minOi) {
+              rows.push({ coin, oiUsd: oi, funding, apr, mark });
+            }
+          }
+          rows.sort((a, b) => Math.abs(b.apr) - Math.abs(a.apr));
+          lastAlphaRows = rows;
+          status.textContent = `Loaded ${rows.length} Hyperliquid perps with OI >= $${minOi.toLocaleString()}.`;
+          renderAlphaRows();
+        } catch (err) {
+          status.textContent = "Alpha scan error: " + (err.message || err);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById("export-alpha-csv-btn").addEventListener("click", () => {
+        if (!isProUnlocked || !lastAlphaRows.length) return;
+        const lines = ["coin,mark_px,oi_usd,hourly_funding,annual_apr_pct"];
+        lastAlphaRows.forEach((r) => {
+          lines.push(`${r.coin},${r.mark},${r.oiUsd.toFixed(2)},${r.funding},${r.apr.toFixed(2)}`);
+        });
+        const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "hyperliquid-funding-alpha.csv";
+        a.click();
+      });
+
+      const proStatus = document.getElementById("pro-status");
+      if (isProUnlocked) {
+        proStatus.textContent = "Pro Unlocked on this device.";
+      }
+
+      document.getElementById("verify-pro-btn").addEventListener("click", async () => {
+        const chain = document.getElementById("pro-chain").value;
+        const txHash = document.getElementById("pro-txhash").value.trim();
+        const btn = document.getElementById("verify-pro-btn");
+        if (!/^0x[a-fA-F0-9]{64}$/.test(txHash)) {
+          proStatus.textContent = "Enter a valid 66-character 0x transaction hash.";
+          return;
+        }
+        const cfg = CHAIN_RPC[chain];
+        btn.disabled = true;
+        proStatus.textContent = `Verifying tx on ${chain}...`;
+        try {
+          const resp = await fetch(cfg.rpc, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [txHash] })
+          });
+          const data = await resp.json();
+          const receipt = data && data.result;
+          if (!receipt || receipt.status !== "0x1") {
+            throw new Error("Transaction not found or failed.");
+          }
+          const targetTopic = "0x" + PAY_RECIPIENT.slice(2).padStart(64, "0");
+          const matched = (receipt.logs || []).some((log) => {
+            if (!log || !log.address || !Array.isArray(log.topics) || log.topics.length < 3) return false;
+            if (log.address.toLowerCase() !== cfg.usdc) return false;
+            if (log.topics[0].toLowerCase() !== TRANSFER_TOPIC) return false;
+            if (log.topics[2].toLowerCase() !== targetTopic) return false;
+            return BigInt(log.data || "0x0") >= PRO_MIN_UNITS;
+          });
+          if (!matched) {
+            throw new Error("No >= 4.00 USDC Transfer to QuantEdge address found in tx.");
+          }
+          localStorage.setItem(PRO_STORAGE_KEY, txHash);
+          isProUnlocked = true;
+          proStatus.textContent = "Pro Unlocked! All Alpha pairs & CSV exports enabled.";
+          renderAlphaRows();
+        } catch (err) {
+          proStatus.textContent = "Verification failed: " + (err.message || err);
+        } finally {
+          btn.disabled = false;
+        }
       });
 
       // Tab 1: Hyperliquid TLH Scanner
@@ -375,15 +554,21 @@
             throw new Error((q.error && q.error.message) || ("HTTP " + r.status));
           }
           lastQuoteId = q.id;
-          out.innerHTML = `
-            <div class="warn">
-              <strong>Quote Ready:</strong> Send <code>${q.depositAmount} ${q.depositCoin.toUpperCase()}</code>
-              → Receive <strong>${q.settleAmount} ${q.settleCoin.toUpperCase()}</strong> (${q.settleNetwork}).
-              <br/>Expires: ${new Date(q.expiresAt).toLocaleTimeString()}
-            </div>`;
+          const warn = document.createElement("div");
+          warn.className = "warn";
+          const strong = document.createElement("strong");
+          strong.textContent = "Quote Ready: ";
+          warn.appendChild(strong);
+          warn.appendChild(document.createTextNode(`Send ${q.depositAmount} ${String(q.depositCoin).toUpperCase()} → Receive ${q.settleAmount} ${String(q.settleCoin).toUpperCase()} (${q.settleNetwork}). Expires: ${new Date(q.expiresAt).toLocaleTimeString()}`));
+          out.textContent = "";
+          out.appendChild(warn);
           createBtn.style.display = "block";
         } catch (err) {
-          out.innerHTML = `<div class="warn">Quote error: ${err.message || err}</div>`;
+          const warn = document.createElement("div");
+          warn.className = "warn";
+          warn.textContent = "Quote error: " + (err.message || err);
+          out.textContent = "";
+          out.appendChild(warn);
         }
       });
 
@@ -410,15 +595,28 @@
           if (!r.ok || s.error) {
             throw new Error((s.error && s.error.message) || ("HTTP " + r.status));
           }
-          out.innerHTML = `
-            <div class="warn">
-              <strong>Send exactly ${s.depositAmount} ${s.depositCoin.toUpperCase()} (${s.depositNetwork}) to:</strong><br/>
-              <code>${s.depositAddress}</code><br/>
-              <span class="muted">Shift ID: ${s.id} • Settles automatically to ${settleAddress.slice(0, 8)}...</span>
-            </div>`;
+          const warn = document.createElement("div");
+          warn.className = "warn";
+          const strong = document.createElement("strong");
+          strong.textContent = `Send exactly ${s.depositAmount} ${String(s.depositCoin).toUpperCase()} (${s.depositNetwork}) to: `;
+          const code = document.createElement("code");
+          code.textContent = String(s.depositAddress || "");
+          const meta = document.createElement("div");
+          meta.className = "muted";
+          meta.textContent = `Shift ID: ${s.id} • Settles automatically to ${settleAddress.slice(0, 8)}...`;
+          warn.appendChild(strong);
+          warn.appendChild(document.createElement("br"));
+          warn.appendChild(code);
+          warn.appendChild(meta);
+          out.textContent = "";
+          out.appendChild(warn);
           document.getElementById("create-shift-btn").style.display = "none";
         } catch (err) {
-          out.innerHTML = `<div class="warn">Shift error: ${err.message || err}</div>`;
+          const warn = document.createElement("div");
+          warn.className = "warn";
+          warn.textContent = "Shift error: " + (err.message || err);
+          out.textContent = "";
+          out.appendChild(warn);
         }
       });
     })();
