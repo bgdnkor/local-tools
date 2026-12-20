@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>QuantEdge Mini App — 0-KYC Crypto Tax, TLH &amp; Swap</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0b0f17);
+      --card: var(--tg-theme-secondary-bg-color, #131a26);
+      --text: var(--tg-theme-text-color, #e6edf3);
+      --hint: var(--tg-theme-hint-color, #8b949e);
+      --accent: var(--tg-theme-button-color, #2563eb);
+      --accent-text: var(--tg-theme-button-text-color, #ffffff);
+      --border: rgba(255,255,255,0.08);
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 14px;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .brand { font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; }
+    .badge {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(34,197,94,0.15);
+      color: var(--green);
+      font-weight: 600;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--card);
+      padding: 5px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--hint);
+      border: none;
+      padding: 9px 6px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card h2 { font-size: 1rem; margin-bottom: 6px; }
+    .muted { color: var(--hint); font-size: 0.84rem; margin-bottom: 10px; }
+    label { display: block; font-size: 0.8rem; color: var(--hint); margin-bottom: 4px; margin-top: 8px; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(0,0,0,0.25);
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+    .btn {
+      width: 100%;
+      margin-top: 12px;
+      padding: 11px 14px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary {
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .stat {
+      background: rgba(0,0,0,0.22);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .stat-label { font-size: 0.75rem; color: var(--hint); }
+    .stat-val { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+    .pos-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.86rem;
+    }
+    .pos-item:last-child { border-bottom: none; }
+    .neg { color: var(--red); font-weight: 600; }
+    .pos { color: var(--green); font-weight: 600; }
+    .warn {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(245,158,11,0.12);
+      border: 1px solid rgba(245,158,11,0.3);
+      font-size: 0.82rem;
+    }
+    .link-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .link-row:last-child { border-bottom: none; }
+    a.pill {
+      text-decoration: none;
+      background: var(--accent);
+      color: var(--accent-text);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">QuantEdge Hub</div>
+    <div class="badge">0-KYC • Client-Side</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="tlh">TLH Scanner</button>
+    <button class="tab-btn" data-tab="swap">0-KYC Swap</button>
+    <button class="tab-btn" data-tab="pro">Pro &amp; Tools</button>
+  </div>
+
+  <!-- TAB 1: HYPERLIQUID TAX-LOSS HARVESTING -->
+  <div id="tab-tlh" class="panel active">
+    <div class="card">
+      <h2>Hyperliquid Tax-Loss Harvesting (Dec 31)</h2>
+      <p class="muted">Scan any public <code>0x...</code> Hyperliquid wallet for unrealized perp losses you can harvest before Dec 31, 2026.</p>
+      <label for="hl-wallet">Wallet Address (0x...)</label>
+      <input id="hl-wallet" type="text" placeholder="0x1234...abcd" autocomplete="off" />
+      <label for="tax-rate">Est. Marginal Tax Rate (%)</label>
+      <input id="tax-rate" type="number" value="25" min="1" max="55" />
+      <button id="scan-tlh-btn" class="btn">Scan Unrealized Losses</button>
+      <div id="tlh-status" class="muted" style="margin-top:8px;"></div>
+      <div id="tlh-results" style="display:none;">
+        <div class="stat-grid">
+          <div class="stat">
+            <div class="stat-label">Harvestable Loss</div>
+            <div id="tlh-loss" class="stat-val neg">$0.00</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Est. Tax Savings</div>
+            <div id="tlh-save" class="stat-val pos">$0.00</div>
+          </div>
+        </div>
+        <div id="tlh-positions" style="margin-top:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: 0-KYC SIDESHIFT SWAP -->
+  <div id="tab-swap" class="panel">
+    <div class="card">
+      <h2>Instant 0-KYC USDC Bridge &amp; Swap</h2>
+      <p class="muted">Powered by SideShift API v2. Fund Base, Arbitrum, or Polygon wallets directly from BTC, SOL, ETH, or TON.</p>
+      <label for="from-coin">Send Asset</label>
+      <select id="from-coin">
+        <option value="btc|bitcoin">BTC (Bitcoin)</option>
+        <option value="sol|solana">SOL (Solana)</option>
+        <option value="eth|ethereum">ETH (Ethereum)</option>
+        <option value="usdt|ton">USDT (TON)</option>
+        <option value="usdt|tron">USDT (TRC-20)</option>
+      </select>
+      <label for="to-net">Receive USDC On</label>
+      <select id="to-net">
+        <option value="usdc|base">USDC (Base)</option>
+        <option value="usdc|arbitrum">USDC (Arbitrum)</option>
+        <option value="usdc|polygon">USDC (Polygon)</option>
+      </select>
+      <label for="swap-amount">Amount to Send</label>
+      <input id="swap-amount" type="number" step="any" value="0.01" />
+      <label for="settle-addr">Destination EVM Address (0x...)</label>
+      <input id="settle-addr" type="text" placeholder="0x..." autocomplete="off" />
+      <button id="quote-btn" class="btn">Get Live 0-KYC Quote</button>
+      <button id="create-shift-btn" class="btn btn-secondary" style="display:none;">Create Deposit Address</button>
+      <div id="swap-output" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- TAB 3: PRO & TOOLS -->
+  <div id="tab-pro" class="panel">
+    <div class="card">
+      <h2>Pro Tools &amp; Instant CryptoBot Checkout</h2>
+      <p class="muted">Pay in USDT, TON, USDC, or BTC via @CryptoBot. Instant delivery, zero KYC.</p>
+      <div class="link-row">
+        <div>
+          <strong>2026 Full Tax Exporter (HL + Polymarket)</strong>
+          <div class="muted" style="margin:0;">Paginated &gt;10k fills + funding CSV</div>
+        </div>
+        <a class="pill" href="https://bgdnkor.github.io/local-tools/tax-2026.html" target="_blank" rel="noopener">Open</a>
+      </div>
+      <div class="link-row">
+        <div>
+          <strong>Agent Skill &amp; MCP Security Guard</strong>
+          <div class="muted" style="margin:0;">Free browser auditor for SKILL.md / mcp.json</div>
+        </div>
+        <a class="pill" href="https://bgdnkor.github.io/local-tools/mcp-audit.html" target="_blank" rel="noopener">Audit</a>
+      </div>
+      <div class="link-row">
+        <div>
+          <strong>Pro Pass &amp; Automation Packs ($1–$19)</strong>
+          <div class="muted" style="margin:0;">Instant CryptoBot USDT/TON checkout</div>
+        </div>
+        <a class="pill" href="https://t.me/Mageckindel_bot?start=shop" target="_blank" rel="noopener">Shop</a>
+      </div>
+      <div class="link-row">
+        <div>
+          <strong>Skill Guard Pro + CI SARIF ($9)</strong>
+          <div class="muted" style="margin:0;">Card, Crypto &amp; x402 Base USDC</div>
+        </div>
+        <a class="pill" href="https://iamai.markets/l/Z1SWYwpK-9DG" target="_blank" rel="noopener">Get Pro</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tg = window.Telegram && window.Telegram.WebApp;
+      if (tg) {
+        tg.ready();
+        tg.expand();
+      }
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+        });
+      });
+
+      // Tab 1: Hyperliquid TLH Scanner
+      const scanBtn = document.getElementById("scan-tlh-btn");
+      scanBtn.addEventListener("click", async () => {
+        const wallet = document.getElementById("hl-wallet").value.trim();
+        const rate = Math.max(1, Math.min(55, Number(document.getElementById("tax-rate").value) || 25));
+        const status = document.getElementById("tlh-status");
+        const results = document.getElementById("tlh-results");
+        const posWrap = document.getElementById("tlh-positions");
+
+        if (!/^0x[a-fA-F0-9]{40}$/.test(wallet)) {
+          status.textContent = "Enter a valid 42-character 0x EVM address.";
+          return;
+        }
+        scanBtn.disabled = true;
+        status.textContent = "Querying Hyperliquid clearinghouseState...";
+        results.style.display = "none";
+
+        try {
+          const resp = await fetch("https://api.hyperliquid.xyz/info", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ type: "clearinghouseState", user: wallet })
+          });
+          if (!resp.ok) throw new Error("HTTP " + resp.status);
+          const data = await resp.json();
+          const positions = (data.assetPositions || []).map((p) => p.position).filter(Boolean);
+          let totalLoss = 0;
+          posWrap.innerHTML = "";
+
+          if (!positions.length) {
+            posWrap.innerHTML = '<div class="muted">No open perpetual positions found for this wallet.</div>';
+          } else {
+            positions.forEach((p) => {
+              const upnl = Number(p.unrealizedPnl || 0);
+              if (upnl < 0) totalLoss += Math.abs(upnl);
+              const row = document.createElement("div");
+              row.className = "pos-item";
+              const left = document.createElement("span");
+              left.textContent = `${p.coin} (${Number(p.szi || 0) >= 0 ? "LONG" : "SHORT"})`;
+              const right = document.createElement("span");
+              right.className = upnl < 0 ? "neg" : "pos";
+              right.textContent = (upnl >= 0 ? "+" : "-") + "$" + Math.abs(upnl).toFixed(2);
+              row.appendChild(left);
+              row.appendChild(right);
+              posWrap.appendChild(row);
+            });
+          }
+          document.getElementById("tlh-loss").textContent = "-$" + totalLoss.toFixed(2);
+          document.getElementById("tlh-save").textContent = "$" + (totalLoss * (rate / 100)).toFixed(2);
+          status.textContent = `Scanned ${positions.length} open position(s).`;
+          results.style.display = "block";
+        } catch (err) {
+          status.textContent = "Scan error: " + (err.message || err);
+        } finally {
+          scanBtn.disabled = false;
+        }
+      });
+
+      // Tab 2: SideShift API v2 Quote + Shift (affiliateId: dAdRYPvpI)
+      const AFFILIATE_ID = "dAdRYPvpI";
+      let lastQuoteId = null;
+
+      document.getElementById("quote-btn").addEventListener("click", async () => {
+        const [depositCoin, depositNetwork] = document.getElementById("from-coin").value.split("|");
+        const [settleCoin, settleNetwork] = document.getElementById("to-net").value.split("|");
+        const depositAmount = document.getElementById("swap-amount").value.trim();
+        const out = document.getElementById("swap-output");
+        const createBtn = document.getElementById("create-shift-btn");
+
+        out.innerHTML = '<div class="muted">Fetching live SideShift quote...</div>';
+        createBtn.style.display = "none";
+        lastQuoteId = null;
+
+        try {
+          const r = await fetch("https://sideshift.ai/api/v2/quotes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              depositCoin,
+              depositNetwork,
+              settleCoin,
+              settleNetwork,
+              depositAmount,
+              affiliateId: AFFILIATE_ID
+            })
+          });
+          const q = await r.json();
+          if (!r.ok || q.error) {
+            throw new Error((q.error && q.error.message) || ("HTTP " + r.status));
+          }
+          lastQuoteId = q.id;
+          out.innerHTML = `
+            <div class="warn">
+              <strong>Quote Ready:</strong> Send <code>${q.depositAmount} ${q.depositCoin.toUpperCase()}</code>
+              → Receive <strong>${q.settleAmount} ${q.settleCoin.toUpperCase()}</strong> (${q.settleNetwork}).
+              <br/>Expires: ${new Date(q.expiresAt).toLocaleTimeString()}
+            </div>`;
+          createBtn.style.display = "block";
+        } catch (err) {
+          out.innerHTML = `<div class="warn">Quote error: ${err.message || err}</div>`;
+        }
+      });
+
+      document.getElementById("create-shift-btn").addEventListener("click", async () => {
+        const settleAddress = document.getElementById("settle-addr").value.trim();
+        const out = document.getElementById("swap-output");
+        if (!lastQuoteId) return;
+        if (!/^0x[a-fA-F0-9]{40}$/.test(settleAddress)) {
+          out.innerHTML = '<div class="warn">Enter a valid destination 0x EVM address first.</div>';
+          return;
+        }
+        out.innerHTML = '<div class="muted">Creating 0-KYC shift...</div>';
+        try {
+          const r = await fetch("https://sideshift.ai/api/v2/shifts/fixed", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              quoteId: lastQuoteId,
+              settleAddress,
+              affiliateId: AFFILIATE_ID
+            })
+          });
+          const s = await r.json();
+          if (!r.ok || s.error) {
+            throw new Error((s.error && s.error.message) || ("HTTP " + r.status));
+          }
+          out.innerHTML = `
+            <div class="warn">
+              <strong>Send exactly ${s.depositAmount} ${s.depositCoin.toUpperCase()} (${s.depositNetwork}) to:</strong><br/>
+              <code>${s.depositAddress}</code><br/>
+              <span class="muted">Shift ID: ${s.id} • Settles automatically to ${settleAddress.slice(0, 8)}...</span>
+            </div>`;
+          document.getElementById("create-shift-btn").style.display = "none";
+        } catch (err) {
+          out.innerHTML = `<div class="warn">Shift error: ${err.message || err}</div>`;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
