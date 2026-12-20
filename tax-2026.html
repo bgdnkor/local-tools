@@ -39,9 +39,9 @@
   <header>
     <div>
       <h1>Polymarket &amp; Hyperliquid 2026 Tax &amp; PnL Exporter</h1>
-      <div class="muted">100% browser-side. Zero API keys, zero login, zero KYC. IRS Form 8949 &amp; Koinly CSV.</div>
+      <div class="muted">100% browser-side. Zero API keys, zero KYC. Bypasses Koinly's 2k/10k fill limit &amp; includes hourly HL funding fees.</div>
     </div>
-    <span class="badge">2026 Tax Year Ready</span>
+    <span class="badge">2026 Full-Year + Funding Ready</span>
   </header>
 
   <div class="card">
@@ -100,6 +100,33 @@ function loadDemo() {
   runFetch();
 }
 
+async function fetchHlPaginated(type, addr) {
+  const startMs = Date.UTC(2026, 0, 1, 0, 0, 0);
+  const endMs = Date.UTC(2027, 0, 1, 0, 0, 0) - 1;
+  const pageCap = type === "userFillsByTime" ? 2000 : 500;
+  let cursor = startMs;
+  const out = [];
+  const seen = new Set();
+  for (let p = 0; p < 15; p++) {
+    const batch = await fetch("https://api.hyperliquid.xyz/info", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type, user: addr, startTime: cursor, endTime: endMs })
+    }).then(r => r.ok ? r.json() : []).catch(() => []);
+    if (!Array.isArray(batch) || batch.length === 0) break;
+    let maxT = cursor, added = 0;
+    for (const item of batch) {
+      const t = Number(item.time || 0);
+      if (t > maxT) maxT = t;
+      const k = `${t}:${item.hash || ""}:${item.tid || (item.delta && item.delta.coin) || ""}`;
+      if (!seen.has(k)) { seen.add(k); out.push(item); added++; }
+    }
+    if (batch.length < pageCap || added === 0 || maxT >= endMs) break;
+    cursor = maxT + 1;
+  }
+  return out;
+}
+
 async function runFetch() {
   const addr = document.getElementById("addrInput").value.trim();
   const status = document.getElementById("statusMsg");
@@ -109,15 +136,12 @@ async function runFetch() {
   }
   const btn = document.getElementById("fetchBtn");
   btn.disabled = true;
-  status.textContent = "Fetching live 2026 trades from Hyperliquid & Polymarket...";
+  status.textContent = "Paginating full-year 2026 fills, funding fees & Polymarket trades...";
   try {
-    const [hlRes, polyRes] = await Promise.all([
-      fetch("https://api.hyperliquid.xyz/info", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "userFills", user: addr })
-      }).then(r => r.ok ? r.json() : []).catch(() => []),
-      fetch(`https://data-api.polymarket.com/v2/trades?user=${encodeURIComponent(addr)}&limit=500`)
+    const [hlRes, hlFund, polyRes] = await Promise.all([
+      fetchHlPaginated("userFillsByTime", addr),
+      fetchHlPaginated("userFunding", addr),
+      fetch(`https://data-api.polymarket.com/v2/trades?user=${encodeURIComponent(addr)}&limit=1000`)
         .then(r => r.ok ? r.json() : { data: [] }).then(d => d.data || []).catch(() => [])
     ]);
 
@@ -136,6 +160,24 @@ async function runFetch() {
         pnl: Number(f.closedPnl || 0),
         fee: Number(f.fee || 0),
         tx: f.hash || ""
+      });
+    }
+    for (const fd of (Array.isArray(hlFund) ? hlFund : [])) {
+      const d = new Date(Number(fd.time || 0));
+      if (d.getUTCFullYear() !== 2026) continue;
+      const delta = fd.delta || {};
+      const usdc = Number(delta.usdc || 0);
+      if (usdc === 0) continue;
+      events.push({
+        date: d.toISOString().replace("T", " ").slice(0, 19) + " UTC",
+        venue: "Hyperliquid",
+        asset: `${delta.coin || "PERP"} (Funding)`,
+        side: usdc > 0 ? "FUNDING_IN" : "FUNDING_OUT",
+        size: 0,
+        notional: Math.abs(usdc),
+        pnl: usdc,
+        fee: 0,
+        tx: fd.hash || ""
       });
     }
     for (const t of (Array.isArray(polyRes) ? polyRes : [])) {
