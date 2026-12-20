@@ -78,7 +78,12 @@
   <div class="card" id="previewCard" style="display:none;">
     <div class="row" style="justify-content: space-between;">
       <strong>Free Preview (First 15 of <span id="totalCount">0</span> events)</strong>
-      <button class="secondary" onclick="downloadSampleCsv()">Download Free Sample CSV (15 rows)</button>
+      <div class="row">
+        <button class="secondary" onclick="downloadSampleCsv()">Free Sample CSV (15 rows)</button>
+        <button id="fullCsvBtn" style="display:none;" onclick="downloadFullCsv()">Full 2026 CSV</button>
+        <button id="form8949Btn" style="display:none;" onclick="downloadForm8949Csv()">IRS Form 8949 CSV</button>
+        <button id="koinlyBtn" style="display:none;" onclick="downloadKoinlyCsv()">Koinly CSV</button>
+      </div>
     </div>
     <div class="scroll-x">
       <table>
@@ -90,14 +95,39 @@
     </div>
   </div>
 
-  <div class="cta-bar">
-    <div>
-      <strong style="font-size:1.05rem;">Need Unlimited Full-Year 2026 Form 8949 + Koinly CSV + Python CLI?</strong>
-      <div class="muted">Export all unlimited fills &amp; Polymarket trades locally with our zero-dep Python 3.12 CLI + offline HTML bundle. Instant crypto delivery (0% fee Polygon USDC/USDT or Telegram USDT/TON).</div>
+  <div class="card" id="unlockCard" style="border-color: rgba(16,185,129,0.45);">
+    <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+      <strong style="font-size:1.05rem;">Instant On-Chain Pro Unlock — $4 USDC (0% Fee, No Account, No KYC)</strong>
+      <span id="proBadge" class="badge">Locked</span>
+    </div>
+    <div class="muted" style="margin-bottom: 12px;">
+      Unlock unlimited 10,000+ fills + hourly HL funding fees + <strong>IRS Form 8949</strong> + <strong>Koinly CSV</strong> right in your browser.
+      Send <strong>4.00 USDC</strong> on <strong>Base</strong>, <strong>Arbitrum</strong>, or <strong>Polygon</strong> to:
+    </div>
+    <div class="row" style="margin-bottom: 10px;">
+      <input type="text" id="payAddr" value="0x07cc7213584460407466aC7c3Fe2B00022d8Ab63" readonly>
+      <button class="secondary" onclick="copyPayAddr()">Copy Address</button>
     </div>
     <div class="row">
-      <a id="checkoutLink" class="btn" href="https://stabledeliver.com/c/5b1dca40-ed80-4ac9-8963-86084d7994c3" target="_blank" rel="noopener">Unlock Pro Bundle ($4 USDC)</a>
-      <a class="btn pro" href="https://t.me/Mageckindel_bot?start=tax" target="_blank" rel="noopener">Use in @Mageckindel_bot</a>
+      <select id="payChain" style="background:#090d14;border:1px solid var(--border);color:var(--text);padding:11px 12px;border-radius:8px;font-size:0.9rem;">
+        <option value="base">Base (USDC)</option>
+        <option value="arbitrum">Arbitrum (USDC)</option>
+        <option value="polygon">Polygon (USDC / USDC.e)</option>
+      </select>
+      <input type="text" id="txHashInput" placeholder="Paste 0x transaction hash after sending 4 USDC">
+      <button id="verifyTxBtn" onclick="verifyOnChainPayment()">Verify &amp; Unlock Full Export</button>
+    </div>
+    <div id="verifyMsg" class="muted" style="margin-top:8px;">Verified directly against public chain RPC (<code>eth_getTransactionReceipt</code>). Never leaves your browser.</div>
+  </div>
+
+  <div class="cta-bar">
+    <div>
+      <strong style="font-size:1.02rem;">Prefer Paying in TON / USDT via Telegram or Need the Offline Python CLI?</strong>
+      <div class="muted">Use our Telegram Mini App with CryptoBot (TON/USDT) or grab the zero-dep Python 3.12 CLI bundle.</div>
+    </div>
+    <div class="row">
+      <a class="btn pro" href="https://t.me/Mageckindel_bot?start=tax" target="_blank" rel="noopener">Open @Mageckindel_bot</a>
+      <a id="checkoutLink" class="btn secondary" href="https://stabledeliver.com/c/5b1dca40-ed80-4ac9-8963-86084d7994c3" target="_blank" rel="noopener">Python CLI Bundle ($4)</a>
     </div>
   </div>
 
@@ -237,7 +267,13 @@ async function runFetch() {
     tb.innerHTML = "";
     for (const e of events.slice(0, 15)) {
       const tr = document.createElement("tr");
-      tr.innerHTML = `<td>${e.date}</td><td>${e.venue}</td><td>${e.asset}</td><td>${e.side}</td><td>${e.size.toFixed(3)}</td><td>$${e.notional.toFixed(2)}</td><td class="${e.pnl >= 0 ? "pos" : "neg"}">${e.pnl.toFixed(2)}</td><td>$${e.fee.toFixed(2)}</td>`;
+      const vals = [e.date, e.venue, e.asset, e.side, e.size.toFixed(3), "$" + e.notional.toFixed(2), e.pnl.toFixed(2), "$" + e.fee.toFixed(2)];
+      vals.forEach((txt, idx) => {
+        const td = document.createElement("td");
+        td.textContent = txt;
+        if (idx === 6) td.className = e.pnl >= 0 ? "pos" : "neg";
+        tr.appendChild(td);
+      });
       tb.appendChild(tr);
     }
 
@@ -292,17 +328,159 @@ async function runFetch() {
   }
 }
 
+function triggerCsvDownload(filename, rows) {
+  const blob = new Blob([rows.map(r => r.join(",")).join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+}
+
 function downloadSampleCsv() {
   const rows = [["DateUTC", "Venue", "Asset", "Side", "Size", "NotionalUSD", "RealizedPnL", "FeeUSD", "TxHash"]];
   for (const e of LAST_EVENTS.slice(0, 15)) {
-    rows.push([e.date, e.venue, `"${e.asset.replace(/"/g, '""')}"`, e.side, e.size, e.notional.toFixed(4), e.pnl.toFixed(4), e.fee.toFixed(4), e.tx]);
+    rows.push([e.date, e.venue, `"${String(e.asset).replace(/"/g, '""')}"`, e.side, e.size, e.notional.toFixed(4), e.pnl.toFixed(4), e.fee.toFixed(4), e.tx]);
   }
-  const blob = new Blob([rows.map(r => r.join(",")).join("\n")], { type: "text/csv" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "quantedge_2026_sample.csv";
-  a.click();
+  triggerCsvDownload("quantedge_2026_sample.csv", rows);
 }
+
+const PAY_RECIPIENT = "0x07cc7213584460407466ac7c3fe2b00022d8ab63";
+const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+const MIN_USDC_UNITS = 4000000n; // $4.00 USDC (6 decimals)
+const CHAIN_CONFIG = {
+  base: {
+    rpc: "https://mainnet.base.org",
+    tokens: ["0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"]
+  },
+  arbitrum: {
+    rpc: "https://arb1.arbitrum.io/rpc",
+    tokens: ["0xaf88d065e77c8cc2239327c5edb3a432268e5831", "0xff970a61a04b1ca14834a43f5de4533ebddb5cc8"]
+  },
+  polygon: {
+    rpc: "https://polygon-rpc.com",
+    tokens: ["0x3c499c542cef5e3811e1192ce70d8cc03d5c3359", "0x2791bca1f2de4661ed88a30c99a7a9449aa84174"]
+  }
+};
+
+let PRO_UNLOCKED = false;
+
+function setProUnlocked(txHash) {
+  PRO_UNLOCKED = true;
+  document.getElementById("proBadge").textContent = "Pro Unlocked";
+  document.getElementById("fullCsvBtn").style.display = "inline-flex";
+  document.getElementById("form8949Btn").style.display = "inline-flex";
+  document.getElementById("koinlyBtn").style.display = "inline-flex";
+  document.getElementById("verifyMsg").textContent = `Unlocked with verified tx ${txHash.slice(0, 12)}... All full-year CSV exports are now enabled above.`;
+}
+
+function copyPayAddr() {
+  const el = document.getElementById("payAddr");
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(el.value).catch(() => {});
+  }
+  document.getElementById("verifyMsg").textContent = "Copied payment address to clipboard.";
+}
+
+async function verifyOnChainPayment() {
+  const txHash = document.getElementById("txHashInput").value.trim();
+  const chainKey = document.getElementById("payChain").value;
+  const msg = document.getElementById("verifyMsg");
+  if (!/^0x[a-fA-F0-9]{64}$/.test(txHash)) {
+    msg.textContent = "Please enter a valid 66-character 0x transaction hash.";
+    return;
+  }
+  const cfg = CHAIN_CONFIG[chainKey];
+  if (!cfg) return;
+  const btn = document.getElementById("verifyTxBtn");
+  btn.disabled = true;
+  msg.textContent = `Verifying ${txHash.slice(0, 12)}... on ${chainKey} RPC...`;
+  try {
+    const res = await fetch(cfg.rpc, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [txHash] })
+    });
+    const data = await res.json();
+    const receipt = data && data.result;
+    if (!receipt) {
+      msg.textContent = "Transaction not found on selected chain yet. Check chain selection or wait 5 seconds for confirmation.";
+      return;
+    }
+    if (receipt.status !== "0x1") {
+      msg.textContent = "Transaction reverted on-chain (status != 0x1).";
+      return;
+    }
+    let paidUnits = 0n;
+    const targetPadded = "0x" + PAY_RECIPIENT.slice(2).padStart(64, "0");
+    for (const log of (receipt.logs || [])) {
+      const addr = String(log.address || "").toLowerCase();
+      const topics = log.topics || [];
+      if (
+        cfg.tokens.includes(addr) &&
+        topics.length >= 3 &&
+        String(topics[0]).toLowerCase() === TRANSFER_TOPIC &&
+        String(topics[2]).toLowerCase() === targetPadded
+      ) {
+        paidUnits += BigInt(log.data || "0x0");
+      }
+    }
+    if (paidUnits >= MIN_USDC_UNITS) {
+      try { localStorage.setItem("qe_tax_pro_tx", txHash); } catch (_) {}
+      setProUnlocked(txHash);
+    } else {
+      msg.textContent = `Found tx, but USDC transfer to ${PAY_RECIPIENT.slice(0, 8)}... was $${(Number(paidUnits) / 1e6).toFixed(2)} (need >= $4.00 USDC).`;
+    }
+  } catch (err) {
+    msg.textContent = "RPC check error: " + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function downloadFullCsv() {
+  if (!PRO_UNLOCKED) return;
+  const rows = [["DateUTC", "Venue", "Asset", "Side", "Size", "NotionalUSD", "RealizedPnL", "FeeUSD", "TxHash"]];
+  for (const e of LAST_EVENTS) {
+    rows.push([e.date, e.venue, `"${String(e.asset).replace(/"/g, '""')}"`, e.side, e.size, e.notional.toFixed(4), e.pnl.toFixed(4), e.fee.toFixed(4), e.tx]);
+  }
+  triggerCsvDownload("quantedge_2026_full_events.csv", rows);
+}
+
+function downloadForm8949Csv() {
+  if (!PRO_UNLOCKED) return;
+  const rows = [["Description of Property", "Date Acquired", "Date Sold or Disposed", "Proceeds (USD)", "Cost or Other Basis (USD)", "Gain or (Loss) (USD)", "Venue", "TxHash"]];
+  for (const e of LAST_EVENTS) {
+    if (e.pnl === 0 && e.side !== "FUNDING_IN" && e.side !== "FUNDING_OUT") continue;
+    const proceeds = e.pnl >= 0 ? e.notional : Math.max(0, e.notional + e.pnl);
+    const basis = proceeds - e.pnl;
+    rows.push([`"${String(e.asset).replace(/"/g, '""')}"`, "VARIOUS", e.date.slice(0, 10), proceeds.toFixed(2), basis.toFixed(2), e.pnl.toFixed(2), e.venue, e.tx]);
+  }
+  triggerCsvDownload("quantedge_2026_irs_form_8949.csv", rows);
+}
+
+function downloadKoinlyCsv() {
+  if (!PRO_UNLOCKED) return;
+  const rows = [["Date", "Sent Amount", "Sent Currency", "Received Amount", "Received Currency", "Fee Amount", "Fee Currency", "Net Worth Amount", "Net Worth Currency", "Label", "Description", "TxHash"]];
+  for (const e of LAST_EVENTS) {
+    const label = e.side.startsWith("FUNDING") ? (e.pnl >= 0 ? "realized gain" : "cost") : (e.pnl !== 0 ? "realized gain" : "");
+    const sentAmt = e.pnl < 0 ? Math.abs(e.pnl).toFixed(4) : "";
+    const sentCur = e.pnl < 0 ? "USDC" : "";
+    const recAmt = e.pnl > 0 ? e.pnl.toFixed(4) : "";
+    const recCur = e.pnl > 0 ? "USDC" : "";
+    rows.push([e.date, sentAmt, sentCur, recAmt, recCur, e.fee > 0 ? e.fee.toFixed(4) : "", e.fee > 0 ? "USDC" : "", e.notional.toFixed(2), "USD", label, `"${String(e.venue + " " + e.asset).replace(/"/g, '""')}"`, e.tx]);
+  }
+  triggerCsvDownload("quantedge_2026_koinly.csv", rows);
+}
+
+(function restorePro() {
+  try {
+    const saved = localStorage.getItem("qe_tax_pro_tx");
+    if (saved && /^0x[a-fA-F0-9]{64}$/.test(saved)) {
+      document.getElementById("txHashInput").value = saved;
+      setProUnlocked(saved);
+    }
+  } catch (_) {}
+})();
 </script>
 </body>
 </html>
