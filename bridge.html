@@ -141,8 +141,48 @@
 
       <button class="btn" id="bridgeBtn" type="button">Connect Wallet &amp; Bridge USDC</button>
       <button class="btn btn-sec" id="refreshBtn" type="button">Refresh Live Quote</button>
-      <a class="btn btn-sec" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box" href="https://nokycswap.app/?r=a2fhn8w" target="_blank" rel="noopener">Swap BTC / SOL / XMR → USDC (No-KYC) ↗</a>
       <div class="status" id="statusMsg">Ready. Quote updates automatically.</div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <strong style="font-size:16px">0-KYC Cross-Chain Deposit Swap (No Wallet Connect Needed)</strong>
+        <span class="badge">SideShift v2</span>
+      </div>
+      <p class="sub" style="margin-bottom:12px">Send BTC, SOL, ETH, or USDT (TON/Tron) from any wallet/exchange directly to your Polymarket (Polygon USDC.e), Hyperliquid (Arbitrum / HyperEVM USDC), or Base USDC address.</p>
+      <div class="grid2">
+        <div>
+          <label for="ssSrc">Send Asset</label>
+          <select id="ssSrc">
+            <option value="btc|bitcoin" selected>BTC (Bitcoin)</option>
+            <option value="sol|solana">SOL (Solana)</option>
+            <option value="eth|ethereum">ETH (Ethereum)</option>
+            <option value="eth|base">ETH (Base)</option>
+            <option value="usdt|ton">USDT (TON)</option>
+            <option value="usdt|tron">USDT (Tron TRC20)</option>
+          </select>
+        </div>
+        <div>
+          <label for="ssDst">Receive USDC</label>
+          <select id="ssDst">
+            <option value="usdc|polygon" selected>Polygon USDC.e (Polymarket)</option>
+            <option value="usdc|arbitrum">Arbitrum USDC (Hyperliquid)</option>
+            <option value="usdc|hyperevm">HyperEVM USDC</option>
+            <option value="usdc|base">Base USDC</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <label for="ssAddr">Your Receiving EVM Address (0x...)</label>
+        <input id="ssAddr" type="text" placeholder="0x..." />
+      </div>
+      <div class="quote-box">
+        <div class="q-line"><span>Live Rate</span><span class="q-val" id="ssRate">Loading…</span></div>
+        <div class="q-line"><span>Deposit Limits</span><span class="q-val" id="ssLimits">—</span></div>
+      </div>
+      <button class="btn" id="ssCreateBtn" type="button">Generate 0-KYC Deposit Address</button>
+      <a class="btn btn-sec" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box" href="https://nokycswap.app/?r=a2fhn8w" target="_blank" rel="noopener">Need Monero (XMR) Swap? Open NoKYCSwap ↗</a>
+      <div class="status" id="ssStatus">Select pair and enter your 0x destination address.</div>
     </div>
 
     <footer>
@@ -308,6 +348,63 @@
     $("refreshBtn").addEventListener("click", fetchQuote);
     $("bridgeBtn").addEventListener("click", executeBridge);
     fetchQuote();
+
+    // SideShift 0-KYC Deposit Swap
+    const SS_AFFILIATE = "dAdRYPvpI";
+    async function fetchSideShiftPair() {
+      const [dc, dn] = $("ssSrc").value.split("|");
+      const [sc, sn] = $("ssDst").value.split("|");
+      $("ssRate").textContent = "Loading…";
+      try {
+        const res = await fetch(`https://sideshift.ai/api/v2/pair/${dc}-${dn}/${sc}-${sn}`);
+        const d = await res.json();
+        if (!res.ok || !d.rate) throw new Error((d.error && d.error.message) || "Pair unavailable");
+        $("ssRate").textContent = `1 ${d.depositCoin} = ${Number(d.rate).toFixed(4)} ${d.settleCoin}`;
+        $("ssLimits").textContent = `${d.min} – ${d.max} ${d.depositCoin}`;
+      } catch (err) {
+        $("ssRate").textContent = "Unavailable";
+        $("ssLimits").textContent = err.message;
+      }
+    }
+
+    async function createSideShiftOrder() {
+      const addr = ($("ssAddr").value || "").trim();
+      if (!/^0x[a-fA-F0-9]{40}$/.test(addr)) {
+        $("ssStatus").textContent = "Enter a valid 0x EVM address (42 chars).";
+        $("ssStatus").className = "status err";
+        return;
+      }
+      const [dc, dn] = $("ssSrc").value.split("|");
+      const [sc, sn] = $("ssDst").value.split("|");
+      $("ssStatus").textContent = "Generating 0-KYC deposit address…";
+      $("ssStatus").className = "status";
+      try {
+        const res = await fetch("https://sideshift.ai/api/v2/shifts/variable", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            settleAddress: addr,
+            depositCoin: dc.toUpperCase(),
+            depositNetwork: dn,
+            settleCoin: sc.toUpperCase(),
+            settleNetwork: sn,
+            affiliateId: SS_AFFILIATE
+          })
+        });
+        const d = await res.json();
+        if (!res.ok || !d.depositAddress) throw new Error((d.error && d.error.message) || "Failed to create shift");
+        $("ssStatus").innerHTML = `✅ <strong>Send ${d.depositCoin} (${d.depositNetwork}) to:</strong><br><code>${d.depositAddress}</code><br>Min: ${d.depositMin} · Max: ${d.depositMax} · ID: <code>${d.id}</code>`;
+        $("ssStatus").className = "status ok";
+      } catch (err) {
+        $("ssStatus").textContent = "Shift error: " + (err.message || err);
+        $("ssStatus").className = "status err";
+      }
+    }
+
+    $("ssSrc").addEventListener("change", fetchSideShiftPair);
+    $("ssDst").addEventListener("change", fetchSideShiftPair);
+    $("ssCreateBtn").addEventListener("click", createSideShiftOrder);
+    fetchSideShiftPair();
   </script>
 </body>
 </html>
