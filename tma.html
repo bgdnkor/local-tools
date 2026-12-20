@@ -246,6 +246,27 @@
       <button id="create-shift-btn" class="btn btn-secondary" style="display:none;">Create Deposit Address</button>
       <div id="swap-output" style="margin-top:10px;"></div>
     </div>
+
+    <div class="card">
+      <h2>⚡ Instant EVM Swap (Base / Arbitrum / Polygon)</h2>
+      <p class="muted">Zero-KYC on-chain swap via KyberSwap Aggregator (0.5% protocol fee, from $1, no minimum).</p>
+      <label for="evm-chain">Network</label>
+      <select id="evm-chain">
+        <option value="base">Base</option>
+        <option value="arbitrum">Arbitrum</option>
+        <option value="polygon">Polygon</option>
+      </select>
+      <label for="evm-pair">Pair</label>
+      <select id="evm-pair">
+        <option value="usdc_to_native">USDC → Native (ETH / POL)</option>
+        <option value="native_to_usdc">Native (ETH / POL) → USDC</option>
+      </select>
+      <label for="evm-amount">Amount</label>
+      <input id="evm-amount" type="number" step="any" value="10" />
+      <button id="evm-quote-btn" class="btn">Get Instant EVM Quote</button>
+      <button id="evm-exec-btn" class="btn btn-secondary" style="display:none;">Execute Swap via Wallet</button>
+      <div id="evm-swap-output" style="margin-top:10px;"></div>
+    </div>
   </div>
 
   <!-- TAB 3: PRO & TOOLS -->
@@ -615,6 +636,140 @@
           const warn = document.createElement("div");
           warn.className = "warn";
           warn.textContent = "Shift error: " + (err.message || err);
+          out.textContent = "";
+          out.appendChild(warn);
+        }
+      });
+
+      // Tab 2B: KyberSwap Aggregator Zero-KYC EVM Swap (0.5% feeReceiver)
+      const KYBER_FEE_RECEIVER = "0x07cc7213584460407466aC7c3Fe2B00022d8Ab63";
+      const KYBER_CHAINS = {
+        base: { chainId: "0x2105", nativeSym: "ETH", usdc: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", native: "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE" },
+        arbitrum: { chainId: "0xa4b1", nativeSym: "ETH", usdc: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831", native: "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE" },
+        polygon: { chainId: "0x89", nativeSym: "POL", usdc: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359", native: "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE" }
+      };
+      let lastKyberRoute = null;
+
+      function toBaseUnits(valStr, decimals) {
+        const parts = String(valStr).trim().split(".");
+        const whole = parts[0] || "0";
+        const frac = (parts[1] || "").slice(0, decimals).padEnd(decimals, "0");
+        return (BigInt(whole) * (10n ** BigInt(decimals)) + BigInt(frac)).toString();
+      }
+
+      document.getElementById("evm-quote-btn").addEventListener("click", async () => {
+        const chain = document.getElementById("evm-chain").value;
+        const pair = document.getElementById("evm-pair").value;
+        const amt = document.getElementById("evm-amount").value.trim();
+        const out = document.getElementById("evm-swap-output");
+        const execBtn = document.getElementById("evm-exec-btn");
+        const cfg = KYBER_CHAINS[chain];
+        lastKyberRoute = null;
+        execBtn.style.display = "none";
+
+        if (!amt || Number(amt) <= 0) {
+          out.textContent = "Enter a valid positive amount.";
+          return;
+        }
+        const isUsdcIn = pair === "usdc_to_native";
+        const tokenIn = isUsdcIn ? cfg.usdc : cfg.native;
+        const tokenOut = isUsdcIn ? cfg.native : cfg.usdc;
+        const amountIn = toBaseUnits(amt, isUsdcIn ? 6 : 18);
+
+        out.textContent = "Fetching KyberSwap route...";
+        try {
+          const qs = new URLSearchParams({
+            tokenIn,
+            tokenOut,
+            amountIn,
+            feeAmount: "50",
+            chargeFeeBy: "currency_in",
+            isInBps: "true",
+            feeReceiver: KYBER_FEE_RECEIVER
+          });
+          const r = await fetch(`https://aggregator-api.kyberswap.com/${chain}/api/v1/routes?${qs}`, {
+            headers: { "x-client-id": "quantedge-tma" }
+          });
+          const d = await r.json();
+          if (!r.ok || d.code !== 0 || !d.data || !d.data.routeSummary) {
+            throw new Error(d.message || ("HTTP " + r.status));
+          }
+          const summary = d.data.routeSummary;
+          lastKyberRoute = { chain, cfg, summary, isUsdcIn };
+          const outDec = isUsdcIn ? 18 : 6;
+          const outHuman = (Number(summary.amountOut) / (10 ** outDec)).toFixed(isUsdcIn ? 6 : 2);
+          const outSym = isUsdcIn ? cfg.nativeSym : "USDC";
+          const inSym = isUsdcIn ? "USDC" : cfg.nativeSym;
+          const gasUsd = Number(summary.gasUsd || 0).toFixed(4);
+
+          const warn = document.createElement("div");
+          warn.className = "warn";
+          const strong = document.createElement("strong");
+          strong.textContent = "Instant EVM Route: ";
+          warn.appendChild(strong);
+          warn.appendChild(document.createTextNode(`${amt} ${inSym} → ~${outHuman} ${outSym} on ${chain} (est. gas $${gasUsd})`));
+          out.textContent = "";
+          out.appendChild(warn);
+          execBtn.style.display = "block";
+        } catch (err) {
+          const warn = document.createElement("div");
+          warn.className = "warn";
+          warn.textContent = "EVM Quote error: " + (err.message || err);
+          out.textContent = "";
+          out.appendChild(warn);
+        }
+      });
+
+      document.getElementById("evm-exec-btn").addEventListener("click", async () => {
+        const out = document.getElementById("evm-swap-output");
+        if (!lastKyberRoute) return;
+        if (!window.ethereum) {
+          const warn = document.createElement("div");
+          warn.className = "warn";
+          warn.textContent = "Open in a Web3 wallet browser (MetaMask / Rabby / Coinbase Wallet) to sign the swap.";
+          out.textContent = "";
+          out.appendChild(warn);
+          return;
+        }
+        try {
+          const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+          const sender = accounts[0];
+          await window.ethereum.request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId: lastKyberRoute.cfg.chainId }]
+          });
+          const br = await fetch(`https://aggregator-api.kyberswap.com/${lastKyberRoute.chain}/api/v1/route/build`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-client-id": "quantedge-tma" },
+            body: JSON.stringify({
+              routeSummary: lastKyberRoute.summary,
+              sender,
+              recipient: sender,
+              slippageTolerance: 50
+            })
+          });
+          const bd = await br.json();
+          if (!br.ok || bd.code !== 0 || !bd.data) {
+            throw new Error(bd.message || "Route build failed");
+          }
+          const txHash = await window.ethereum.request({
+            method: "eth_sendTransaction",
+            params: [{
+              from: sender,
+              to: bd.data.routerAddress,
+              data: bd.data.data,
+              value: lastKyberRoute.isUsdcIn ? "0x0" : ("0x" + BigInt(lastKyberRoute.summary.amountIn).toString(16))
+            }]
+          });
+          const ok = document.createElement("div");
+          ok.className = "ok";
+          ok.textContent = "Swap submitted! Tx: " + String(txHash);
+          out.textContent = "";
+          out.appendChild(ok);
+        } catch (err) {
+          const warn = document.createElement("div");
+          warn.className = "warn";
+          warn.textContent = "Swap error: " + (err.message || err);
           out.textContent = "";
           out.appendChild(warn);
         }
