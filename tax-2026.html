@@ -60,6 +60,21 @@
     </div>
   </div>
 
+  <div class="card" id="tlhCard" style="display:none; border-color: #2f81f7;">
+    <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+      <strong>Tax-Loss Harvesting Scanner (Before Dec 31, 2026)</strong>
+      <span id="tlhSummary" class="muted"></span>
+    </div>
+    <div class="scroll-x">
+      <table>
+        <thead>
+          <tr><th>Coin</th><th>Side</th><th>Size</th><th>Entry Px</th><th>Position Value</th><th>Unrealized PnL</th><th>Est. Tax Savings (25%)</th></tr>
+        </thead>
+        <tbody id="tlhBody"></tbody>
+      </table>
+    </div>
+  </div>
+
   <div class="card" id="previewCard" style="display:none;">
     <div class="row" style="justify-content: space-between;">
       <strong>Free Preview (First 15 of <span id="totalCount">0</span> events)</strong>
@@ -138,11 +153,16 @@ async function runFetch() {
   btn.disabled = true;
   status.textContent = "Paginating full-year 2026 fills, funding fees & Polymarket trades...";
   try {
-    const [hlRes, hlFund, polyRes] = await Promise.all([
+    const [hlRes, hlFund, polyRes, hlState] = await Promise.all([
       fetchHlPaginated("userFillsByTime", addr),
       fetchHlPaginated("userFunding", addr),
       fetch(`https://data-api.polymarket.com/v2/trades?user=${encodeURIComponent(addr)}&limit=1000`)
-        .then(r => r.ok ? r.json() : { data: [] }).then(d => d.data || []).catch(() => [])
+        .then(r => r.ok ? r.json() : { data: [] }).then(d => d.data || []).catch(() => []),
+      fetch("https://api.hyperliquid.xyz/info", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "clearinghouseState", user: addr })
+      }).then(r => r.ok ? r.json() : {}).catch(() => ({}))
     ]);
 
     const events = [];
@@ -219,6 +239,50 @@ async function runFetch() {
       const tr = document.createElement("tr");
       tr.innerHTML = `<td>${e.date}</td><td>${e.venue}</td><td>${e.asset}</td><td>${e.side}</td><td>${e.size.toFixed(3)}</td><td>$${e.notional.toFixed(2)}</td><td class="${e.pnl >= 0 ? "pos" : "neg"}">${e.pnl.toFixed(2)}</td><td>$${e.fee.toFixed(2)}</td>`;
       tb.appendChild(tr);
+    }
+
+    // Render Tax-Loss Harvesting candidates
+    const ap = Array.isArray(hlState && hlState.assetPositions) ? hlState.assetPositions : [];
+    const tlhCands = [];
+    let tlhLoss = 0;
+    for (const item of ap) {
+      const pos = item && item.position ? item.position : {};
+      const szi = Number(pos.szi || 0);
+      const upnl = Number(pos.unrealizedPnl || 0);
+      if (szi !== 0 && upnl < 0) {
+        tlhLoss += Math.abs(upnl);
+        tlhCands.push({
+          coin: String(pos.coin || "?"),
+          side: szi > 0 ? "LONG" : "SHORT",
+          size: Math.abs(szi),
+          entry: Number(pos.entryPx || 0),
+          val: Number(pos.positionValue || 0),
+          upnl
+        });
+      }
+    }
+    tlhCands.sort((a, b) => a.upnl - b.upnl);
+    const tlhCard = document.getElementById("tlhCard");
+    const tlhBody = document.getElementById("tlhBody");
+    tlhBody.innerHTML = "";
+    if (tlhCands.length > 0) {
+      tlhCard.style.display = "block";
+      document.getElementById("tlhSummary").textContent = `${tlhCands.length} losing positions | Harvestable loss: -$${tlhLoss.toFixed(2)} (Est. tax savings: $${(tlhLoss * 0.25).toFixed(2)})`;
+      for (const c of tlhCands) {
+        const tr = document.createElement("tr");
+        const cells = [c.coin, c.side, c.size.toFixed(4), "$" + c.entry.toFixed(2), "$" + c.val.toFixed(2), "-$" + Math.abs(c.upnl).toFixed(2), "$" + (Math.abs(c.upnl) * 0.25).toFixed(2)];
+        cells.forEach((txt, idx) => {
+          const td = document.createElement("td");
+          td.textContent = txt;
+          if (idx === 5) td.className = "neg";
+          if (idx === 6) td.className = "pos";
+          tr.appendChild(td);
+        });
+        tlhBody.appendChild(tr);
+      }
+    } else {
+      tlhCard.style.display = "block";
+      document.getElementById("tlhSummary").textContent = "0 open losing Hyperliquid positions found.";
     }
     status.textContent = events.length ? `Loaded ${events.length} 2026 events for ${addr.slice(0, 8)}...` : "No 2026 trades found for this address on Hyperliquid or Polymarket.";
   } catch (err) {
